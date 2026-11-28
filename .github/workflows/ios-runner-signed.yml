@@ -83,8 +83,10 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
-      - name: Generate iOS build files
-        run: flutter build ios --debug --no-codesign
+      # Build AOT/Release so the development-signed IPA can launch independently
+      # from the Home Screen without an attached debugger (unlike Debug/JIT).
+      - name: Generate iOS release build files
+        run: flutter build ios --release --no-codesign
 
       - name: Configure signing only for the Runner app target
         run: |
@@ -109,13 +111,13 @@ jobs:
           puts 'Configured Apple Development signing only on the Runner app target.'
           RUBY
 
-      - name: Archive and sign with Xcode
+      - name: Archive and sign Release build with Xcode
         run: |
           set -euo pipefail
           xcodebuild \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
-            -configuration Debug \
+            -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/StellarPOS.xcarchive" \
@@ -124,7 +126,7 @@ jobs:
             CODE_SIGNING_REQUIRED=YES \
             archive
 
-      - name: Export development IPA
+      - name: Export development-signed IPA
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
@@ -176,6 +178,7 @@ jobs:
 
           echo "Verified app: $APP_ID"
           echo "Verified team: $EMBEDDED_TEAM"
+          echo "Build configuration: Release (AOT)"
           du -sh "$IPA"
 
       - name: Upload signed development IPA
