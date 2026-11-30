@@ -94,3 +94,23 @@ jobs:
 
       - name: Run synthetic receiver tests in emulators
         run: npm run test:receiver
+
+  web-release-build:
+    name: Flutter Web release build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.0'
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Build Flutter Web release
+        run: flutter build web --release
