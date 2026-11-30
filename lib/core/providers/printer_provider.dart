@@ -117,6 +117,13 @@ class PrinterProvider extends ChangeNotifier {
   }
 
   Future<void> disconnect() async {
+    if (kIsWeb) {
+      _isConnected = false;
+      _selectedPrinter = null;
+      notifyListeners();
+      return;
+    }
+
     try {
       await _service.disconnect();
     } finally {
