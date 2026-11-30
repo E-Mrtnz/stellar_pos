@@ -18,6 +18,7 @@ This document records the platform boundaries used while preparing STELLAR POS f
 - Web backup export uses the universal JSON-in-ZIP format and downloads the generated archive through the browser.
 - Web restore accepts universal backups only; legacy native .hive file restoration is not supported in a browser.
 - Restore validates the archive and schema before replacing data, creates an in-memory safety backup, applies bounded batches, and attempts rollback on failure.
+- The Web implementation uses the same eleven business-data boxes, backup format version, schema version, and JSON-safe value conversion as the native universal backup path. The internal storage metadata box is deliberately not part of the exported business-data set.
 - Large backups necessarily consume browser memory during ZIP encoding/decoding. Large-store stress testing remains required before production use.
 
 ## Peripheral boundaries
@@ -33,9 +34,18 @@ This document records the platform boundaries used while preparing STELLAR POS f
 ## Synchronization safety
 The existing cloud synchronization components are not a complete commercial-data synchronization pipeline. Do not enable automatic sales synchronization, deploy new production rules/functions, or treat synthetic receiver tests as proof of end-to-end sync. Authorization, atomic local mutation/outbox persistence, idempotency, conflict policy, and browser reconnection tests remain release gates.
 
+## Automated validation
+The GitHub Actions run for commit `85734c620e16613771c5b857d336a9fabc497261` completed successfully:
+- Flutter Web release build.
+- `flutter analyze`.
+- `flutter test`.
+- Firestore rules emulator tests.
+- Synthetic receiver emulator tests.
+
+This verifies compilation and the automated suites on the CI runner; it does not establish real-browser behavior or macOS runtime compatibility.
+
 ## Validation still required
-- Flutter Web release build in CI.
-- flutter analyze and flutter test.
-- macOS regression validation.
 - Real browser checks for IndexedDB persistence across reload/restart, offline startup, quota failures, Safari/iPadOS, Chrome, camera permissions, file import/export, and backup/restore with representative data volumes.
+- Large-store backup/restore stress testing and failure/rollback testing in an actual browser.
+- macOS regression validation.
 - PWA service-worker/offline asset behavior and update lifecycle before declaring offline app-shell support complete.
