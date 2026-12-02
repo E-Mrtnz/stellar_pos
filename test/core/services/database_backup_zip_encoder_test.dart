@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
+import 'package:stellar_pos/core/services/backup_json_stream_writer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -35,24 +36,31 @@ void main() {
         }),
         flush: true,
       );
-      await sales.writeAsString(
-        jsonEncode(<String, Object>{
-          'box': 'sales',
-          'entries': <Object>[
-            <String, Object>{'key': 'sale-1', 'value': 'synthetic-sale'},
+      final salesSink = sales.openWrite();
+      await BackupJsonStreamWriter.writeBox(
+        sink: salesSink,
+        boxName: 'sales',
+        keys: <String>['sale-1'],
+        readValue: (_) => <String, Object>{
+          'number': '000001',
+          'customer': <String, Object>{'name': 'Synthetic customer'},
+          'items': <Object>[
+            <String, Object>{'product': 'Synthetic product', 'quantity': 2},
           ],
-        }),
-        flush: true,
+          'note': 'Unicode: áéíóú',
+        },
+        flushEvery: 1,
       );
-      await purchases.writeAsString(
-        jsonEncode(<String, Object>{
-          'box': 'purchases',
-          'entries': <Object>[
-            <String, Object>{'key': 'purchase-1', 'value': 'synthetic-purchase'},
-          ],
-        }),
-        flush: true,
+      await salesSink.close();
+
+      final purchasesSink = purchases.openWrite();
+      await BackupJsonStreamWriter.writeBox(
+        sink: purchasesSink,
+        boxName: 'purchases',
+        keys: <String>['purchase-1'],
+        readValue: (_) => 'synthetic-purchase',
       );
+      await purchasesSink.close();
 
       final encoder = ZipFileEncoder();
       encoder.create(zip.path, level: 0);
@@ -88,13 +96,15 @@ void main() {
     test('writes a valid non-empty JSON document for an empty box', () async {
       final emptyBox = File('${tempDirectory.path}/debt_accounts.json');
       final zip = File('${tempDirectory.path}/empty-box.zip');
-      await emptyBox.writeAsString(
-        jsonEncode(<String, Object>{
-          'box': 'debt_accounts',
-          'entries': <Object>[],
-        }),
-        flush: true,
+      final emptySink = emptyBox.openWrite();
+      final written = await BackupJsonStreamWriter.writeBox(
+        sink: emptySink,
+        boxName: 'debt_accounts',
+        keys: const <String>[],
+        readValue: (_) => throw StateError('No entries should be read.'),
       );
+      await emptySink.close();
+      expect(written, 0);
 
       final encoder = ZipFileEncoder();
       encoder.create(zip.path, level: 0);
