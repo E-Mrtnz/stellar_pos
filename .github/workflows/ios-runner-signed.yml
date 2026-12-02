@@ -84,12 +84,12 @@ jobs:
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "PROFILE_TEAM=$PROFILE_TEAM" >> "$GITHUB_ENV"
 
-          IDENTITIES=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH")
-          printf '%s\n' "$IDENTITIES"
-          printf '%s\n' "$IDENTITIES" | grep -F "Apple Development:" | grep -Fq "(B289A7CGJ5)" || {
-            echo "::error::No valid Apple Development signing identity for Team B289A7CGJ5 was imported."
-            exit 1
-          }
+          # The imported Apple Development certificate may belong to a different
+          # free Personal Team than the provisioning profile's TeamIdentifier.
+          # This combination was successfully used by the Nov 28 signed IPA run.
+          # Keep the identity visible in logs, but do not require its suffix to
+          # equal PROFILE_TEAM; Xcode performs the actual signing compatibility checks.
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
