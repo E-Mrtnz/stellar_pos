@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:stellar_pos/core/data/storage/local_storage.dart';
 import 'package:stellar_pos/core/data/storage/storage_boxes.dart';
 import 'package:stellar_pos/core/data/storage/storage_schema.dart';
+import 'package:stellar_pos/core/services/backup_json_stream_writer.dart';
 
 class BackupResult {
   final String filePath;
@@ -274,18 +275,12 @@ class DatabaseBackupService {
         final jsonFile = File('${tempRoot.path}/$boxName.json');
         final sink = jsonFile.openWrite();
         try {
-          sink.write('{"box":${jsonEncode(boxName)},"entries":[');
-          var first = true;
-          for (final key in box.keys) {
-            if (!first) sink.write(',');
-            first = false;
-            sink.write(jsonEncode(<String, dynamic>{
-              'key': _jsonSafeValue(key),
-              'value': _jsonSafeValue(box.get(key)),
-            }));
-            totalEntries++;
-          }
-          sink.write(']}');
+          totalEntries += await BackupJsonStreamWriter.writeBox(
+            sink: sink,
+            boxName: boxName,
+            keys: box.keys,
+            readValue: box.get,
+          );
         } finally {
           await sink.flush();
           await sink.close();
