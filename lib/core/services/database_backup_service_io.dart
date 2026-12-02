@@ -250,14 +250,14 @@ class DatabaseBackupService {
   static Future<BackupResult> _createUniversalBackupFile({
     void Function(double progress)? onProgress,
   }) async {
-    await LocalStorage.flush();
     final tempRoot = await Directory.systemTemp.createTemp('stellar_pos_backup_');
     final zipFile = File('${tempRoot.path}/stellar_pos_backup_${_backupStamp()}.zip');
     final encoder = ZipFileEncoder();
     var totalEntries = 0;
     var encoderOpen = false;
-    var stage = 'preparando el almacenamiento local';
+    var stage = 'sincronizando el almacenamiento local';
     try {
+      await LocalStorage.flush();
       stage = 'escribiendo el manifiesto';
       final manifestFile = File('${tempRoot.path}/manifest.json');
       await manifestFile.writeAsString(jsonEncode(<String, dynamic>{
