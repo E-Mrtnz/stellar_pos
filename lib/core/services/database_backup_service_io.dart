@@ -143,11 +143,16 @@ class DatabaseBackupService {
             sharePositionOrigin: const Rect.fromLTWH(0, 0, 1, 1),
           ),
         );
-        onProgress?.call(1);
-        return result;
-      } catch (_) {
-        rethrow;
+      } on Object catch (error, stackTrace) {
+        Error.throwWithStackTrace(
+          StateError(
+            'El ZIP se generó correctamente (${result.sizeBytes} bytes), pero iPadOS falló al abrir la ventana para compartirlo. Detalle: $error',
+          ),
+          stackTrace,
+        );
       }
+      onProgress?.call(1);
+      return result;
     }
 
     final result = await _createUniversalBackup(onProgress: onProgress);
@@ -251,7 +256,9 @@ class DatabaseBackupService {
     final encoder = ZipFileEncoder();
     var totalEntries = 0;
     var encoderOpen = false;
+    var stage = 'preparando el almacenamiento local';
     try {
+      stage = 'escribiendo el manifiesto';
       final manifestFile = File('${tempRoot.path}/manifest.json');
       await manifestFile.writeAsString(jsonEncode(<String, dynamic>{
         'format': _backupFormat,
@@ -271,6 +278,7 @@ class DatabaseBackupService {
 
       for (var index = 0; index < _backupBoxNames.length; index++) {
         final boxName = _backupBoxNames[index];
+        stage = 'leyendo y serializando la sección $boxName';
         final box = await LocalStorage.openBox(boxName);
         final jsonFile = File('${tempRoot.path}/$boxName.json');
         final sink = jsonFile.openWrite();
@@ -287,18 +295,20 @@ class DatabaseBackupService {
         }
         // Keep each entry strictly sequential. Starting the next addFile
         // before the previous input stream closes can corrupt ZIP offsets.
+        stage = 'agregando la sección $boxName al ZIP';
         await encoder.addFile(jsonFile);
         onProgress?.call(0.08 + ((index + 1) / _backupBoxNames.length) * 0.82);
         await Future<void>.delayed(Duration.zero);
       }
       // Finalize the central directory only after every file stream has
       // completed and the encoder output has been flushed to disk.
+      stage = 'finalizando el archivo ZIP';
       await encoder.close();
       encoderOpen = false;
       final size = await zipFile.length();
       if (size == 0) throw StateError('No fue posible generar el archivo ZIP del backup.');
       return BackupResult(filePath: zipFile.path, fileCount: totalEntries, sizeBytes: size);
-    } catch (_) {
+    } on Object catch (error, stackTrace) {
       if (encoderOpen) {
         try {
           await encoder.close();
@@ -306,7 +316,15 @@ class DatabaseBackupService {
           // Preserve the original backup-generation error.
         }
       }
-      rethrow;
+      try {
+        await tempRoot.delete(recursive: true);
+      } catch (_) {
+        // Preserve the original backup-generation error.
+      }
+      Error.throwWithStackTrace(
+        StateError('Falló el backup durante la etapa: $stage. Detalle: $error'),
+        stackTrace,
+      );
     }
   }
   static Future<({Uint8List bytes, int fileCount})> _createUniversalBackup({
