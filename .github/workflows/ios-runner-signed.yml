@@ -70,18 +70,35 @@ jobs:
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
           PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
           PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
+          PROFILE_DEVICES=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$RUNNER_TEMP/profile.plist")
 
           test "$PROFILE_TEAM" = "B289A7CGJ5"
           test "$PROFILE_APP_ID" = "B289A7CGJ5.com.example.stellarPos"
+          printf '%s\n' "$PROFILE_DEVICES" | grep -Fq "486a9faa802d99b856f06bec7711cd89ef716a59" || {
+            echo "::error::The provisioning profile does not include the registered iPad UDID."
+            exit 1
+          }
+
           cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
 
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "PROFILE_TEAM=$PROFILE_TEAM" >> "$GITHUB_ENV"
 
-          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+          IDENTITIES=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH")
+          printf '%s\n' "$IDENTITIES"
+          printf '%s\n' "$IDENTITIES" | grep -F "Apple Development:" | grep -Fq "(B289A7CGJ5)" || {
+            echo "::error::No valid Apple Development signing identity for Team B289A7CGJ5 was imported."
+            exit 1
+          }
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
+
+      - name: Validate Dart source and regression tests
+        run: |
+          set -euo pipefail
+          flutter analyze
+          flutter test
 
       # Build AOT/Release so the development-signed IPA can launch independently
       # from the Home Screen without an attached debugger (unlike Debug/JIT).
@@ -168,8 +185,13 @@ jobs:
           security cms -D -i "$APP/embedded.mobileprovision" -o "$RUNNER_TEMP/embedded-profile.plist"
           EMBEDDED_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/embedded-profile.plist")
           EMBEDDED_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/embedded-profile.plist")
+          EMBEDDED_DEVICES=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$RUNNER_TEMP/embedded-profile.plist")
           test "$EMBEDDED_TEAM" = "B289A7CGJ5"
           test "$EMBEDDED_APP_ID" = "B289A7CGJ5.com.example.stellarPos"
+          printf '%s\n' "$EMBEDDED_DEVICES" | grep -Fq "486a9faa802d99b856f06bec7711cd89ef716a59" || {
+            echo "::error::The embedded provisioning profile does not authorize the target iPad."
+            exit 1
+          }
 
           codesign --verify --deep --strict --verbose=2 "$APP"
           codesign -dv --verbose=4 "$APP" 2> "$RUNNER_TEMP/app-signature.txt"
