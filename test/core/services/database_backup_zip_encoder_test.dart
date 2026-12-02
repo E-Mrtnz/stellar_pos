@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
-import 'package:stellar_pos/core/services/backup_json_stream_writer.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stellar_pos/core/services/backup_json_stream_writer.dart';
 
 void main() {
   group('iOS ZIP backup writer lifecycle', () {
@@ -91,6 +91,38 @@ void main() {
         (jsonDecode(utf8.decode(decodedSales.content)) as Map)['entries'],
         hasLength(1),
       );
+    });
+
+    test('streams many records and preserves nested values and dates', () async {
+      final file = File('${tempDirectory.path}/large-box.json');
+      final sink = file.openWrite();
+      final keys = List<String>.generate(512, (index) => 'record-$index');
+
+      final count = await BackupJsonStreamWriter.writeBox(
+        sink: sink,
+        boxName: 'sales',
+        keys: keys,
+        flushEvery: 16,
+        readValue: (key) => <String, Object>{
+          'id': key as String,
+          'createdAt': DateTime.utc(2026, 12, 2),
+          'lines': List<Object>.generate(
+            8,
+            (index) => <String, Object>{
+              'sku': 'SKU-$index',
+              'quantity': index + 1,
+            },
+          ),
+        },
+      );
+      await sink.close();
+
+      final payload = jsonDecode(await file.readAsString()) as Map;
+      expect(count, 512);
+      expect((payload['entries'] as List), hasLength(512));
+      final firstValue = (payload['entries'] as List).first['value'] as Map;
+      expect(firstValue['createdAt'], '2026-12-02T00:00:00.000Z');
+      expect(firstValue['lines'], hasLength(8));
     });
 
     test('writes a valid non-empty JSON document for an empty box', () async {
