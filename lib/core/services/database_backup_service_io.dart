@@ -263,7 +263,9 @@ class DatabaseBackupService {
       }), flush: true);
       encoder.create(zipFile.path, level: 0);
       encoderOpen = true;
-      encoder.addFile(manifestFile);
+      // ZipFileEncoder.addFile is asynchronous: wait for its input stream to
+      // close before the next entry is registered with the shared encoder.
+      await encoder.addFile(manifestFile);
       onProgress?.call(0.05);
 
       for (var index = 0; index < _backupBoxNames.length; index++) {
@@ -288,18 +290,26 @@ class DatabaseBackupService {
           await sink.flush();
           await sink.close();
         }
-        encoder.addFile(jsonFile);
+        // Keep each entry strictly sequential. Starting the next addFile
+        // before the previous input stream closes can corrupt ZIP offsets.
+        await encoder.addFile(jsonFile);
         onProgress?.call(0.08 + ((index + 1) / _backupBoxNames.length) * 0.82);
         await Future<void>.delayed(Duration.zero);
       }
-      encoder.close();
+      // Finalize the central directory only after every file stream has
+      // completed and the encoder output has been flushed to disk.
+      await encoder.close();
       encoderOpen = false;
       final size = await zipFile.length();
       if (size == 0) throw StateError('No fue posible generar el archivo ZIP del backup.');
       return BackupResult(filePath: zipFile.path, fileCount: totalEntries, sizeBytes: size);
     } catch (_) {
       if (encoderOpen) {
-        try { encoder.close(); } catch (_) {}
+        try {
+          await encoder.close();
+        } catch (_) {
+          // Preserve the original backup-generation error.
+        }
       }
       rethrow;
     }
