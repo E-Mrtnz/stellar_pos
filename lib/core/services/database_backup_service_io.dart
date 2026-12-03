@@ -273,7 +273,7 @@ class DatabaseBackupService {
       encoderOpen = true;
       // ZipFileEncoder.addFile is asynchronous: wait for its input stream to
       // close before the next entry is registered with the shared encoder.
-      await encoder.addFile(manifestFile);
+      await encoder.addFile(manifestFile, null, ZipFileEncoder.STORE);
       onProgress?.call(0.05);
 
       for (var index = 0; index < _backupBoxNames.length; index++) {
@@ -296,7 +296,7 @@ class DatabaseBackupService {
         // Keep each entry strictly sequential. Starting the next addFile
         // before the previous input stream closes can corrupt ZIP offsets.
         stage = 'agregando la sección $boxName al ZIP';
-        await encoder.addFile(jsonFile);
+        await encoder.addFile(jsonFile, null, ZipFileEncoder.STORE);
         onProgress?.call(0.08 + ((index + 1) / _backupBoxNames.length) * 0.82);
         await Future<void>.delayed(Duration.zero);
       }
