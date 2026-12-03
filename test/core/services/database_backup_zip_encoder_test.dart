@@ -64,9 +64,9 @@ void main() {
 
       final encoder = ZipFileEncoder();
       encoder.create(zip.path, level: 0);
-      await encoder.addFile(manifest);
-      await encoder.addFile(sales);
-      await encoder.addFile(purchases);
+      await encoder.addFile(manifest, null, ZipFileEncoder.STORE);
+      await encoder.addFile(sales, null, ZipFileEncoder.STORE);
+      await encoder.addFile(purchases, null, ZipFileEncoder.STORE);
       await encoder.close();
 
       final decoded = ZipDecoder().decodeBytes(
@@ -140,7 +140,7 @@ void main() {
 
       final encoder = ZipFileEncoder();
       encoder.create(zip.path, level: 0);
-      await encoder.addFile(emptyBox);
+      await encoder.addFile(emptyBox, null, ZipFileEncoder.STORE);
       await encoder.close();
 
       final decoded = ZipDecoder().decodeBytes(
