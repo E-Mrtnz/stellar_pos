@@ -9,6 +9,7 @@ void main() {
       {'cost': '', 'price': 1.25},
       {'cost': 0, 'price': 1.25},
       {'cost': '0.00', 'price': 1.25},
+      {'cost': -1, 'price': 1.25},
     ];
 
     for (final product in products) {
