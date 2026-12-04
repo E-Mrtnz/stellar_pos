@@ -54,6 +54,9 @@ class ProductUtils {
   static double cost(Map<String, dynamic> product) => asDouble(product['cost']);
   static double price(Map<String, dynamic> product) => asDouble(product['price']);
 
+  /// A zero or missing purchase cost means the product's profit is unknown.
+  static bool hasPurchaseCost(Map<String, dynamic> product) => cost(product) > 0;
+
   /// Compatibility adapter for legacy map-based callers.
   /// The actual group-pricing rule lives in [ProductPricingService].
   static double priceForQuantity(Map<String, dynamic> product, int quantity) =>
@@ -62,11 +65,13 @@ class ProductUtils {
         quantity,
       );
 
-  static double profit(Map<String, dynamic> product) => price(product) - cost(product);
+  /// Unknown-cost products must not contribute speculative profit.
+  static double profit(Map<String, dynamic> product) =>
+      hasPurchaseCost(product) ? price(product) - cost(product) : 0;
 
   static double profitPercentage(Map<String, dynamic> product) {
+    if (!hasPurchaseCost(product)) return 0;
     final productCost = cost(product);
-    if (productCost <= 0) return 0;
     return (profit(product) / productCost) * 100;
   }
 
