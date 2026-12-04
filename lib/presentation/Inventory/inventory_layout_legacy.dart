@@ -474,6 +474,12 @@ class _InventoryLayoutState extends State<InventoryLayout> {
       0,
       (total, product) => total + ProductUtils.price(product) * ProductUtils.stock(product),
     );
+    final totalEstimatedProfit = products.fold<double>(
+      0,
+      (total, product) => ProductUtils.hasPurchaseCost(product)
+          ? total + ProductUtils.profit(product) * ProductUtils.stock(product)
+          : total,
+    );
 
     if (isMobile) {
       return _buildMobileInventory(filteredProducts, totalInvestment, totalSales);
@@ -488,7 +494,7 @@ class _InventoryLayoutState extends State<InventoryLayout> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildTopHeader(totalInvestment, totalSales, totalSales - totalInvestment, products.length),
+                _buildTopHeader(totalInvestment, totalSales, totalEstimatedProfit, products.length),
                 const SizedBox(height: 10),
                 _buildFileActions(),
                 const SizedBox(height: 12),
@@ -895,7 +901,10 @@ class _InventoryLayoutState extends State<InventoryLayout> {
     final stock = ProductUtils.stock(product);
     final minStock = ProductUtils.minStock(product);
     final profit = ProductUtils.profit(product);
-    final profitPercent = ProductUtils.profitPercentage(product).toStringAsFixed(0);
+    final hasPurchaseCost = ProductUtils.hasPurchaseCost(product);
+    final profitPercent = hasPurchaseCost
+        ? '${ProductUtils.profitPercentage(product).toStringAsFixed(0)}%'
+        : '—';
     final name = ProductUtils.cleanName(product);
     final unit = ProductUtils.unit(product);
     final distributor = ProductUtils.department(product);
@@ -927,8 +936,12 @@ class _InventoryLayoutState extends State<InventoryLayout> {
                   _textCell(ProductUtils.money(cost), 110),
                   _textCell(ProductUtils.money(price), 110, primary: true),
                   SizedBox(width: 135, child: _buildStockBadge(stock: stock, color: stockColor)),
-                  _textCell(ProductUtils.money(profit), 110, success: true),
-                  _textCell('$profitPercent%', 70),
+                  _textCell(
+                    hasPurchaseCost ? ProductUtils.money(profit) : '—',
+                    110,
+                    success: hasPurchaseCost,
+                  ),
+                  _textCell(profitPercent, 70),
                 ],
               ),
             ),
