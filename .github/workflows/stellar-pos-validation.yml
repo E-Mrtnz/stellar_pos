@@ -6,11 +6,13 @@ on:
     branches:
       - feature/cloud-storage-v2
       - feature/extra-updates
+      - feature/sales-image-normalization
   pull_request:
     branches:
       - main
       - feature/cloud-storage-v2
       - feature/extra-updates
+      - feature/sales-image-normalization
 
 permissions:
   contents: read
