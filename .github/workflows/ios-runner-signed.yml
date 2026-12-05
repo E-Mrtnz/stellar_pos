@@ -130,6 +130,12 @@ jobs:
       - name: Resolve Flutter dependencies
         run: flutter pub get
 
+      - name: Install iOS CocoaPods dependencies
+        run: |
+          set -euo pipefail
+          cd ios
+          pod install
+
       - name: Validate Dart source and regression tests
         run: |
           set -euo pipefail
