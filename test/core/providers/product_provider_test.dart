@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stellar_pos/core/models/product.dart';
+import 'package:stellar_pos/core/models/product_image_record.dart';
+import 'package:stellar_pos/core/data/repositories/in_memory_repository.dart';
 import 'package:stellar_pos/core/providers/catalog_provider.dart';
 import 'package:stellar_pos/core/providers/product_provider.dart';
 
@@ -56,4 +58,43 @@ void main() {
     expect(result.metadata.createdAt, beforeUpdate.metadata.createdAt);
     expect(result.metadata.updatedAt.isAfter(beforeUpdate.metadata.updatedAt), isTrue);
   });
+  test('retains a product image for historical sales after product deletion and reload', () async {
+    final productRepository = InMemoryRepository<Product>();
+    final imageRepository = InMemoryRepository<ProductImageRecord>();
+    final products = ProductProvider(
+      repository: productRepository,
+      imageRepository: imageRepository,
+    );
+    products.addProduct(
+      Product(
+        id: 'product-archived',
+        name: 'Producto histórico',
+        unit: 'unidad',
+        department: 'Distribuidora',
+        cost: 1,
+        price: 2,
+        stock: 5,
+        minStock: 1,
+        maxStock: 10,
+        category: 'General',
+        barcode: '',
+        imageData: 'BASE64_HISTORICAL_IMAGE',
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(products.deleteProduct('product-archived'), isTrue);
+    expect(products.findById('product-archived'), isNull);
+    expect(products.imageDataForProductId('product-archived'), 'BASE64_HISTORICAL_IMAGE');
+    await Future<void>.delayed(Duration.zero);
+
+    final restored = ProductProvider(
+      repository: productRepository,
+      imageRepository: imageRepository,
+    );
+    await restored.load();
+    expect(restored.findById('product-archived'), isNull);
+    expect(restored.imageDataForProductId('product-archived'), 'BASE64_HISTORICAL_IMAGE');
+  });
+
 }

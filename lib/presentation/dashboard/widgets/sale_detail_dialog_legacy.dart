@@ -521,7 +521,7 @@ class SaleDetailDialog extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(
               children: [
-                _thumbnail(item.imageData),
+                _thumbnail(context, item),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -683,7 +683,8 @@ class SaleDetailDialog extends StatelessWidget {
     ),
   );
 
-  Widget _thumbnail(String value) {
+  Widget _thumbnail(BuildContext context, SaleItemRecord item) {
+    final value = context.read<ProductProvider>().imageDataForProductId(item.productId) ?? item.imageData;
     if (value.trim().isNotEmpty) {
       try {
         final raw = value.contains(',')

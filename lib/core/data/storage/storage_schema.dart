@@ -11,7 +11,7 @@ import 'package:stellar_pos/core/data/storage/storage_boxes.dart';
 class StorageSchema {
   const StorageSchema._();
 
-  static const int currentVersion = 4;
+  static const int currentVersion = 5;
   static const String _versionKey = 'schemaVersion';
 
   static Future<void> initialize() async {
@@ -61,9 +61,9 @@ class StorageSchema {
     // correction attempts. Those corrections were intentionally reverted, so
     // upgrading between these historical markers is now a data-preserving
     // no-op. No existing application data is modified.
-    if (fromVersion >= 1 &&
-        fromVersion <= 3 &&
-        toVersion == fromVersion + 1) {
+    if ((fromVersion >= 1 && fromVersion <= 3 &&
+            toVersion == fromVersion + 1) ||
+        (fromVersion == 4 && toVersion == 5)) {
       return;
     }
 

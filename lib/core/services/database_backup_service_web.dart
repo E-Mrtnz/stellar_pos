@@ -60,6 +60,7 @@ class DatabaseBackupService {
 
   static const List<String> _boxNames = <String>[
     StorageBoxes.products,
+    StorageBoxes.productImages,
     StorageBoxes.clients,
     StorageBoxes.providerRoutes,
     StorageBoxes.providerCatalog,
@@ -243,9 +244,17 @@ class DatabaseBackupService {
       throw StateError('En Web solo se pueden restaurar backups universales compatibles de STELLAR POS.');
     }
     final rawBoxes = manifest['boxes'];
-    if (rawBoxes is! List ||
-        rawBoxes.length != _boxNames.length ||
-        !rawBoxes.every(_boxNames.contains)) {
+    final currentBoxSet = _boxNames.toSet();
+    final legacyBoxSet = _boxNames
+        .where((name) => name != StorageBoxes.productImages)
+        .toSet();
+    final incomingBoxSet = rawBoxes is List ? rawBoxes.toSet() : <dynamic>{};
+    final rawBoxCount = rawBoxes is List ? rawBoxes.length : -1;
+    final hasCurrentBoxes = rawBoxCount == currentBoxSet.length &&
+        incomingBoxSet.containsAll(currentBoxSet);
+    final hasLegacyBoxes = rawBoxCount == legacyBoxSet.length &&
+        incomingBoxSet.containsAll(legacyBoxSet);
+    if (rawBoxes is! List || (!hasCurrentBoxes && !hasLegacyBoxes)) {
       throw StateError('El backup no contiene el conjunto de cajas esperado.');
     }
     final schema = manifest['schemaVersion'];
@@ -256,10 +265,17 @@ class DatabaseBackupService {
     final restored = <String, Map<dynamic, dynamic>>{};
     var count = 0;
     for (final name in _boxNames) {
-      final file = archive.firstWhere(
+      final matchingFiles = archive.where(
         (entry) => entry.name == '$name.json' && entry.isFile,
-        orElse: () => throw StateError('El backup está incompleto: falta la caja $name.'),
       );
+      if (matchingFiles.isEmpty && name == StorageBoxes.productImages &&
+          hasLegacyBoxes) {
+        restored[name] = <dynamic, dynamic>{};
+        continue;
+      }
+      final file = matchingFiles.isEmpty
+          ? throw StateError('El backup está incompleto: falta la caja $name.')
+          : matchingFiles.first;
       final payload = jsonDecode(utf8.decode(file.content));
       if (payload is! Map || payload['box'] != name || payload['entries'] is! List) {
         throw StateError('El backup contiene datos inválidos para la caja $name.');

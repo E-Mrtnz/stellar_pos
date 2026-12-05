@@ -136,4 +136,54 @@ void main() {
     expect(ticket.items.single.unitPrice, 0.45);
     expect(ticket.items.single.total, 0.45);
   });
+  test('sale lines reference catalog images instead of duplicating image payloads', () {
+    final sale = SaleRecord(
+      id: 'sale-image-ref',
+      ticketNumber: '#IMG',
+      createdAt: DateTime.utc(2026, 12, 5),
+      clientId: null,
+      clientName: 'Consumidor final',
+      paymentMethod: 'Efectivo',
+      items: [
+        SaleItemRecord(
+          id: 'line-image-ref',
+          productId: 'product-image-1',
+          productName: 'Producto con imagen',
+          unit: 'unidad',
+          brand: '',
+          barcode: '',
+          cost: 1,
+          unitPrice: 2,
+          quantity: 1,
+          lineSubtotal: 2,
+          discount: 0,
+          lineTotal: 2,
+          imageData: '',
+        ),
+      ],
+      subtotal: 2,
+      discountPercent: 0,
+      discountAmount: 0,
+      cardFeeAmount: 0,
+      total: 2,
+      received: 2,
+      change: 0,
+    );
+
+    final serialized = sale.toMap();
+    final serializedLine = (serialized['items'] as List).single as Map;
+    expect(serializedLine.containsKey('imageData'), isFalse);
+    expect(SaleRecord.fromMap(serialized).items.single.productId, 'product-image-1');
+  });
+
+  test('legacy sale lines still read embedded image data', () {
+    final restored = SaleItemRecord.fromMap({
+      'productId': 'legacy-product',
+      'productName': 'Producto antiguo',
+      'imageData': 'LEGACY_BASE64',
+    });
+    expect(restored.imageData, 'LEGACY_BASE64');
+    expect(SaleItemRecord.fromMap(restored.toMap()).imageData, 'LEGACY_BASE64');
+  });
+
 }

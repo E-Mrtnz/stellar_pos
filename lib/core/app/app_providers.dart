@@ -6,6 +6,7 @@ import 'package:stellar_pos/core/data/repositories/debt_movement_repository.dart
 import 'package:stellar_pos/core/data/repositories/electronic_balance_account_repository.dart';
 import 'package:stellar_pos/core/data/repositories/electronic_balance_transaction_repository.dart';
 import 'package:stellar_pos/core/data/repositories/product_repository.dart';
+import 'package:stellar_pos/core/data/repositories/product_image_repository.dart';
 import 'package:stellar_pos/core/data/repositories/provider_catalog_repository.dart';
 import 'package:stellar_pos/core/data/repositories/provider_route_repository.dart';
 import 'package:stellar_pos/core/data/repositories/purchase_repository.dart';
@@ -44,10 +45,12 @@ class AppProviders extends StatelessWidget {
           create: (context) => ProductProvider(
             catalogRegistrar: context.read<CatalogProvider>(),
             repository: ProductRepository(),
+            imageRepository: ProductImageRepository(),
           )..load(),
           update: (_, catalog, products) => products ?? ProductProvider(
             catalogRegistrar: catalog,
             repository: ProductRepository(),
+            imageRepository: ProductImageRepository(),
           )..load(),
         ),
         ChangeNotifierProxyProvider<CatalogProvider, ProvidersProvider>(
