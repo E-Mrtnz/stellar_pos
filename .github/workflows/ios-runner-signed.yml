@@ -155,11 +155,12 @@ jobs:
           target.build_configurations.each do |config|
             settings = config.build_settings
             settings['DEVELOPMENT_TEAM'] = 'B289A7CGJ5'
-            settings['CODE_SIGN_STYLE'] = 'Manual'
+            # This is an Xcode-managed Personal Team profile. Keep signing
+            # automatic; Xcode rejects these profiles when forced to Manual.
+            settings['CODE_SIGN_STYLE'] = 'Automatic'
             settings['CODE_SIGN_IDENTITY'] = 'Apple Development'
-            settings['PROVISIONING_PROFILE'] = ENV.fetch('PROFILE_UUID')
-            # Xcode expects the profile's Name (not its UUID) in SPECIFIER.
-            settings['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch('PROFILE_NAME')
+            settings.delete('PROVISIONING_PROFILE')
+            settings.delete('PROVISIONING_PROFILE_SPECIFIER')
           end
 
           project.save
@@ -177,35 +178,19 @@ jobs:
           grep -q 'Apple Development:' "$RUNNER_TEMP/signing-identities.txt"
           test -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
           test -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          # Confirm the target resolves to automatic signing for the correct team.
+          # Xcode 16's new build system does not support -dry-run build.
           xcodebuild -project ios/Runner.xcodeproj \
             -target Runner \
             -configuration Release \
             -sdk iphoneos \
             DEVELOPMENT_TEAM="$PROFILE_TEAM" \
-            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_STYLE=Automatic \
             CODE_SIGN_IDENTITY="Apple Development" \
-            PROVISIONING_PROFILE="$PROFILE_UUID" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             -showBuildSettings > "$RUNNER_TEMP/runner-build-settings.txt"
-          grep -Fq "PROVISIONING_PROFILE = $PROFILE_UUID" "$RUNNER_TEMP/runner-build-settings.txt"
-          grep -Fq "CODE_SIGN_STYLE = Manual" "$RUNNER_TEMP/runner-build-settings.txt"
-          # Ask Xcode to construct the signing/build plan before the 15+ minute
-          # Flutter AOT build. This catches invalid target/settings immediately.
-          xcodebuild -project ios/Runner.xcodeproj \
-            -target Runner \
-            -configuration Release \
-            -sdk iphoneos \
-            DEVELOPMENT_TEAM="$PROFILE_TEAM" \
-            CODE_SIGN_STYLE=Manual \
-            CODE_SIGN_IDENTITY="Apple Development" \
-            PROVISIONING_PROFILE="$PROFILE_UUID" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
-            -dry-run build > "$RUNNER_TEMP/signing-dry-run.log" 2>&1 || { \
-              tail -n 100 "$RUNNER_TEMP/signing-dry-run.log"; \
-              echo "::error::Xcode signing preflight failed before Flutter release compilation."; \
-              exit 1; \
-            }
-          echo "iOS signing preflight passed for profile UUID: $PROFILE_UUID"
+          grep -Fq "DEVELOPMENT_TEAM = $PROFILE_TEAM" "$RUNNER_TEMP/runner-build-settings.txt"
+          grep -Fq "CODE_SIGN_STYLE = Automatic" "$RUNNER_TEMP/runner-build-settings.txt"
+          echo "iOS signing settings preflight passed; Xcode-managed profile: $PROFILE_NAME ($PROFILE_UUID)"
 
       # Build AOT/Release so the development-signed IPA can launch independently
       # from the Home Screen without an attached debugger (unlike Debug/JIT).
@@ -223,10 +208,8 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/StellarPOS.xcarchive" \
             DEVELOPMENT_TEAM="$PROFILE_TEAM" \
-            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_STYLE=Automatic \
             CODE_SIGN_IDENTITY="Apple Development" \
-            PROVISIONING_PROFILE="$PROFILE_UUID" \
-            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGNING_REQUIRED=YES \
             archive
@@ -244,14 +227,9 @@ jobs:
             <key>destination</key>
             <string>export</string>
             <key>signingStyle</key>
-            <string>manual</string>
+            <string>automatic</string>
             <key>teamID</key>
             <string>B289A7CGJ5</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>com.example.stellarPos</key>
-              <string>$PROFILE_UUID</string>
-            </dict>
           </dict>
           </plist>
           EOF
