@@ -65,22 +65,56 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
           security default-keychain -d user -s "$KEYCHAIN_PATH"
 
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          # Xcode 16 can read profiles from either the legacy MobileDevice
+          # directory or the newer Xcode UserData directory. Install in both.
+          PROFILE_DIR_LEGACY="$HOME/Library/MobileDevice/Provisioning Profiles"
+          PROFILE_DIR_XCODE="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$PROFILE_DIR_LEGACY" "$PROFILE_DIR_XCODE"
           security cms -D -i "$PROFILE_PATH" -o "$RUNNER_TEMP/profile.plist"
           PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
           PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
           PROFILE_TEAM=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$RUNNER_TEMP/profile.plist")
           PROFILE_APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:application-identifier' "$RUNNER_TEMP/profile.plist")
           PROFILE_DEVICES=$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$RUNNER_TEMP/profile.plist")
+          PROFILE_EXPIRATION=$(/usr/libexec/PlistBuddy -c 'Print :ExpirationDate' "$RUNNER_TEMP/profile.plist")
+          PROFILE_APP_PREFIX=$(/usr/libexec/PlistBuddy -c 'Print :ApplicationIdentifierPrefix:0' "$RUNNER_TEMP/profile.plist")
 
           test "$PROFILE_TEAM" = "B289A7CGJ5"
+          test "$PROFILE_APP_PREFIX" = "B289A7CGJ5"
+          python3 - "$RUNNER_TEMP/profile.plist" <<'PY'
+          import datetime, plistlib, sys
+          with open(sys.argv[1], "rb") as stream:
+              profile = plistlib.load(stream)
+          expiration = profile["ExpirationDate"]
+          if expiration <= datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None):
+              raise SystemExit("::error::The iOS provisioning profile has expired.")
+          if not profile.get("DeveloperCertificates"):
+              raise SystemExit("::error::The provisioning profile contains no developer certificates.")
+          print(f"Provisioning profile expires: {expiration.isoformat()}")
+          PY
           test "$PROFILE_APP_ID" = "B289A7CGJ5.com.example.stellarPos"
           printf '%s\n' "$PROFILE_DEVICES" | grep -Fq "486a9faa802d99b856f06bec7711cd89ef716a59" || {
             echo "::error::The provisioning profile does not include the registered iPad UDID."
             exit 1
           }
 
-          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          cp "$PROFILE_PATH" "$PROFILE_DIR_LEGACY/$PROFILE_UUID.mobileprovision"
+          cp "$PROFILE_PATH" "$PROFILE_DIR_XCODE/$PROFILE_UUID.mobileprovision"
+
+          # The signing identity must be one of the certificates embedded in
+          # this provisioning profile, not merely any Apple Development cert.
+          security find-identity -v -p codesigning "$KEYCHAIN_PATH" | tee "$RUNNER_TEMP/signing-identities.txt"
+          python3 - "$RUNNER_TEMP/profile.plist" "$RUNNER_TEMP/signing-identities.txt" <<'PY'
+          import hashlib, plistlib, re, sys
+          with open(sys.argv[1], "rb") as stream:
+              profile = plistlib.load(stream)
+          profile_hashes = {hashlib.sha1(cert).hexdigest().upper() for cert in profile["DeveloperCertificates"]}
+          with open(sys.argv[2], encoding="utf-8") as stream:
+              identities = {match.upper() for line in stream if (match := re.search(r"\b([A-Fa-f0-9]{40})\b", line))}
+          if not profile_hashes.intersection(identities):
+              raise SystemExit("::error::The installed Apple Development identity does not match any certificate authorized by the provisioning profile.")
+          print("Certificate/profile pairing verified.")
+          PY
 
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
@@ -89,7 +123,6 @@ jobs:
           # Use the exact installed development profile for manual signing.
           # Automatic signing cannot discover this locally imported profile
           # without authenticating to the Apple Developer portal.
-          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
           echo "PROFILE_UUID=$PROFILE_UUID"
           echo "PROFILE_NAME=$PROFILE_NAME"
           echo "PROFILE_APP_ID=$PROFILE_APP_ID"
@@ -136,14 +169,37 @@ jobs:
           test "$PROFILE_TEAM" = "B289A7CGJ5"
           security find-identity -v -p codesigning "$RUNNER_TEMP/stellar-build.keychain-db" | tee "$RUNNER_TEMP/signing-identities.txt"
           grep -q 'Apple Development:' "$RUNNER_TEMP/signing-identities.txt"
+          test -f "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+          test -f "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
           xcodebuild -project ios/Runner.xcodeproj \
             -target Runner \
             -configuration Release \
             -sdk iphoneos \
+            DEVELOPMENT_TEAM="$PROFILE_TEAM" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            PROVISIONING_PROFILE="$PROFILE_UUID" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             -showBuildSettings > "$RUNNER_TEMP/runner-build-settings.txt"
-          grep -Fq "PROVISIONING_PROFILE_SPECIFIER = $PROFILE_NAME" "$RUNNER_TEMP/runner-build-settings.txt"
           grep -Fq "PROVISIONING_PROFILE = $PROFILE_UUID" "$RUNNER_TEMP/runner-build-settings.txt"
-          echo "iOS signing preflight passed for profile: $PROFILE_NAME ($PROFILE_UUID)"
+          grep -Fq "CODE_SIGN_STYLE = Manual" "$RUNNER_TEMP/runner-build-settings.txt"
+          # Ask Xcode to construct the signing/build plan before the 15+ minute
+          # Flutter AOT build. This catches invalid target/settings immediately.
+          xcodebuild -project ios/Runner.xcodeproj \
+            -target Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            DEVELOPMENT_TEAM="$PROFILE_TEAM" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            PROVISIONING_PROFILE="$PROFILE_UUID" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
+            -dry-run build > "$RUNNER_TEMP/signing-dry-run.log" 2>&1 || { \
+              tail -n 100 "$RUNNER_TEMP/signing-dry-run.log"; \
+              echo "::error::Xcode signing preflight failed before Flutter release compilation."; \
+              exit 1; \
+            }
+          echo "iOS signing preflight passed for profile UUID: $PROFILE_UUID"
 
       # Build AOT/Release so the development-signed IPA can launch independently
       # from the Home Screen without an attached debugger (unlike Debug/JIT).
@@ -160,7 +216,11 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/StellarPOS.xcarchive" \
-            DEVELOPMENT_TEAM=B289A7CGJ5 \
+            DEVELOPMENT_TEAM="$PROFILE_TEAM" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            PROVISIONING_PROFILE="$PROFILE_UUID" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGNING_REQUIRED=YES \
             archive
@@ -178,9 +238,14 @@ jobs:
             <key>destination</key>
             <string>export</string>
             <key>signingStyle</key>
-            <string>automatic</string>
+            <string>manual</string>
             <key>teamID</key>
             <string>B289A7CGJ5</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.example.stellarPos</key>
+              <string>$PROFILE_UUID</string>
+            </dict>
           </dict>
           </plist>
           EOF
@@ -188,7 +253,8 @@ jobs:
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/StellarPOS.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates
 
       - name: Verify signed IPA
         run: |
