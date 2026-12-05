@@ -103,30 +103,6 @@ jobs:
           flutter analyze
           flutter test
 
-      - name: Preflight iOS signing before the long Flutter release build
-        run: |
-          set -euo pipefail
-          test -n "$PROFILE_UUID"
-          test -n "$PROFILE_NAME"
-          test -n "$PROFILE_TEAM"
-          test "$PROFILE_TEAM" = "B289A7CGJ5"
-          security find-identity -v -p codesigning "$RUNNER_TEMP/stellar-build.keychain-db" | tee "$RUNNER_TEMP/signing-identities.txt"
-          grep -q 'Apple Development:' "$RUNNER_TEMP/signing-identities.txt"
-          xcodebuild -workspace ios/Runner.xcworkspace \
-            -scheme Runner \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -showBuildSettings > "$RUNNER_TEMP/runner-build-settings.txt"
-          grep -Fq "PROVISIONING_PROFILE_SPECIFIER = $PROFILE_NAME" "$RUNNER_TEMP/runner-build-settings.txt"
-          grep -Fq "PROVISIONING_PROFILE = $PROFILE_UUID" "$RUNNER_TEMP/runner-build-settings.txt"
-          echo "iOS signing preflight passed for profile: $PROFILE_NAME ($PROFILE_UUID)"
-
-      # Build AOT/Release so the development-signed IPA can launch independently
-      # from the Home Screen without an attached debugger (unlike Debug/JIT).
-      - name: Generate iOS release build files
-        run: flutter build ios --release --no-codesign
-
       - name: Configure signing only for the Runner app target
         run: |
           set -euo pipefail
@@ -150,6 +126,29 @@ jobs:
           project.save
           puts 'Configured Apple Development signing only on the Runner app target.'
           RUBY
+
+      - name: Preflight iOS signing before the long Flutter release build
+        run: |
+          set -euo pipefail
+          test -n "$PROFILE_UUID"
+          test -n "$PROFILE_NAME"
+          test -n "$PROFILE_TEAM"
+          test "$PROFILE_TEAM" = "B289A7CGJ5"
+          security find-identity -v -p codesigning "$RUNNER_TEMP/stellar-build.keychain-db" | tee "$RUNNER_TEMP/signing-identities.txt"
+          grep -q 'Apple Development:' "$RUNNER_TEMP/signing-identities.txt"
+          xcodebuild -project ios/Runner.xcodeproj \
+            -target Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -showBuildSettings > "$RUNNER_TEMP/runner-build-settings.txt"
+          grep -Fq "PROVISIONING_PROFILE_SPECIFIER = $PROFILE_NAME" "$RUNNER_TEMP/runner-build-settings.txt"
+          grep -Fq "PROVISIONING_PROFILE = $PROFILE_UUID" "$RUNNER_TEMP/runner-build-settings.txt"
+          echo "iOS signing preflight passed for profile: $PROFILE_NAME ($PROFILE_UUID)"
+
+      # Build AOT/Release so the development-signed IPA can launch independently
+      # from the Home Screen without an attached debugger (unlike Debug/JIT).
+      - name: Generate iOS release build files
+        run: flutter build ios --release --no-codesign
 
       - name: Archive and sign Release build with Xcode
         run: |
