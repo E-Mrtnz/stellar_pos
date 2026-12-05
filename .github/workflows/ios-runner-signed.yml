@@ -110,7 +110,7 @@ jobs:
               profile = plistlib.load(stream)
           profile_hashes = {hashlib.sha1(cert).hexdigest().upper() for cert in profile["DeveloperCertificates"]}
           with open(sys.argv[2], encoding="utf-8") as stream:
-              identities = {match.upper() for line in stream if (match := re.search(r"\b([A-Fa-f0-9]{40})\b", line))}
+              identities = {match.group(1).upper() for line in stream if (match := re.search(r"\b([A-Fa-f0-9]{40})\b", line))}
           if not profile_hashes.intersection(identities):
               raise SystemExit("::error::The installed Apple Development identity does not match any certificate authorized by the provisioning profile.")
           print("Certificate/profile pairing verified.")
