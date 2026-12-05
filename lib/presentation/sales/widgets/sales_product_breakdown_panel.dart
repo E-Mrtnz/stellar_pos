@@ -26,7 +26,7 @@ class _ProductBreakdown {
 class SalesProductBreakdownPanel extends StatelessWidget {
   const SalesProductBreakdownPanel({super.key, required this.sales});
   final List<SaleRecord> sales;
-  String _money(double value) => '\\$${value.toStringAsFixed(2)}';
+  String _money(double value) => '\$${value.toStringAsFixed(2)}';
 
   Map<String, _ProductBreakdown> _aggregate() {
     final result = <String, _ProductBreakdown>{};
