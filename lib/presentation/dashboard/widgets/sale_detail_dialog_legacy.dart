@@ -684,7 +684,7 @@ class SaleDetailDialog extends StatelessWidget {
   );
 
   Widget _thumbnail(BuildContext context, SaleItemRecord item) {
-    final value = context.read<ProductProvider>().findById(item.productId)?.imageData ?? item.imageData;
+    final value = context.read<ProductProvider>().imageDataForProductId(item.productId) ?? item.imageData;
     if (value.trim().isNotEmpty) {
       try {
         final raw = value.contains(',')
