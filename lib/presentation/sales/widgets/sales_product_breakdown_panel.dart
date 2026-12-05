@@ -4,10 +4,9 @@ import 'package:stellar_pos/core/constants/app_constants.dart';
 import 'package:stellar_pos/core/models/sale.dart';
 
 class _ProductBreakdown {
-  _ProductBreakdown({required this.name, required this.unit, required this.productId});
+  _ProductBreakdown({required this.name, required this.unit, });
   final String name;
   final String unit;
-  final String productId;
   int quantity = 0;
   double revenue = 0;
   double replacementCost = 0;
@@ -42,7 +41,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
       ].join('|');
       result.putIfAbsent(
         key,
-        () => _ProductBreakdown(name: item.productName, unit: item.unit, productId: item.productId),
+        () => _ProductBreakdown(name: item.productName, unit: item.unit),
       ).add(item, direction);
     }
 
