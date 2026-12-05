@@ -6,6 +6,7 @@ class StorageBoxes {
   const StorageBoxes._();
 
   static const products = 'products';
+  static const productImages = 'product_images';
   static const clients = 'clients';
   static const providerRoutes = 'provider_routes';
   static const providerCatalog = 'provider_catalog';
