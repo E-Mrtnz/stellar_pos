@@ -520,12 +520,14 @@ class DatabaseBackupService {
 
     final rawBoxes = manifest['boxes'];
     final currentBoxSet = _backupBoxNames.toSet();
-    final legacyBoxSet = currentBoxSet
-      ..remove(StorageBoxes.productImages);
+    final legacyBoxSet = _backupBoxNames
+        .where((name) => name != StorageBoxes.productImages)
+        .toSet();
     final incomingBoxSet = rawBoxes is List ? rawBoxes.toSet() : <dynamic>{};
-    final hasCurrentBoxes = incomingBoxSet.length == rawBoxes?.length &&
+    final rawBoxCount = rawBoxes is List ? rawBoxes.length : -1;
+    final hasCurrentBoxes = rawBoxCount == currentBoxSet.length &&
         incomingBoxSet.containsAll(currentBoxSet);
-    final hasLegacyBoxes = incomingBoxSet.length == rawBoxes?.length &&
+    final hasLegacyBoxes = rawBoxCount == legacyBoxSet.length &&
         incomingBoxSet.containsAll(legacyBoxSet);
     if (rawBoxes is! List || (!hasCurrentBoxes && !hasLegacyBoxes)) {
       throw StateError(
