@@ -253,8 +253,7 @@ jobs:
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/StellarPOS.xcarchive" \
             -exportPath "$RUNNER_TEMP/export" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
-            -allowProvisioningUpdates
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
 
       - name: Verify signed IPA
         run: |
