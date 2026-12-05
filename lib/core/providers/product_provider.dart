@@ -6,6 +6,7 @@ import 'package:stellar_pos/core/domain/catalog/catalog_registrar.dart';
 import 'package:stellar_pos/core/domain/services/inventory_stock_service.dart';
 import 'package:stellar_pos/core/domain/repositories/repository.dart';
 import 'package:stellar_pos/core/models/product.dart';
+import 'package:stellar_pos/core/models/product_image_record.dart';
 import 'package:stellar_pos/core/utils/id_generator.dart';
 
 /// Presentation state coordinator for inventory products.
@@ -17,9 +18,11 @@ class ProductProvider extends ChangeNotifier {
   final List<Product> _products = [];
   final Map<String, Product> _productsById = <String, Product>{};
   final Map<String, Product> _productsByBarcode = <String, Product>{};
+  final Map<String, String> _archivedImageData = <String, String>{};
   List<Map<String, dynamic>>? _productMapsCache;
   final CatalogRegistrar? _catalogRegistrar;
   final Repository<Product>? _repository;
+  final Repository<ProductImageRecord>? _imageRepository;
   static const _inventoryStockService = InventoryStockService();
   Future<void>? _loadFuture;
   bool _loaded = false;
@@ -29,8 +32,10 @@ class ProductProvider extends ChangeNotifier {
   ProductProvider({
     CatalogRegistrar? catalogRegistrar,
     Repository<Product>? repository,
+    Repository<ProductImageRecord>? imageRepository,
   }) : _catalogRegistrar = catalogRegistrar,
-       _repository = repository;
+       _repository = repository,
+       _imageRepository = imageRepository;
 
   List<Product> get products => List.unmodifiable(_products);
 
@@ -41,6 +46,14 @@ class ProductProvider extends ChangeNotifier {
           .toList(growable: false);
 
   Product? findById(String id) => _productsById[id];
+
+  /// Resolves the current catalog image or the retained historical image.
+  String? imageDataForProductId(String id) {
+    final current = _productsById[id]?.imageData;
+    if (current != null && current.trim().isNotEmpty) return current;
+    final archived = _archivedImageData[id];
+    return archived != null && archived.trim().isNotEmpty ? archived : null;
+  }
 
   Product? findByBarcode(String barcode) {
     final normalized = barcode.trim();
@@ -215,20 +228,47 @@ class ProductProvider extends ChangeNotifier {
     if (removed != null) _deindexProduct(removed);
     _invalidateProductMaps();
     notifyListeners();
-    _persist(() => _repository?.delete(id));
+    final imageData = removed?.imageData.trim() ?? '';
+    final archived = imageData.isEmpty
+        ? null
+        : ProductImageRecord(
+            id: id,
+            imageData: removed!.imageData,
+            metadata: removed.metadata,
+          );
+    if (archived != null) _archivedImageData[id] = archived.imageData;
+    _persist(() async {
+      if (archived != null) await _imageRepository?.save(archived);
+      await _repository?.delete(id);
+    });
     return true;
   }
 
   void clearProducts() {
     if (_products.isEmpty) return;
-    final ids = _products.map((product) => product.id).toList(growable: false);
+    final removedProducts = List<Product>.of(_products);
+    final ids = removedProducts.map((product) => product.id).toList(growable: false);
+    for (final product in removedProducts) {
+      if (product.imageData.trim().isNotEmpty) {
+        _archivedImageData[product.id] = product.imageData;
+      }
+    }
     _products.clear();
     _productsById.clear();
     _productsByBarcode.clear();
     _invalidateProductMaps();
     notifyListeners();
-    for (final id in ids) {
-      _persist(() => _repository?.delete(id));
+    for (final product in removedProducts) {
+      _persist(() async {
+        if (product.imageData.trim().isNotEmpty) {
+          await _imageRepository?.save(ProductImageRecord(
+            id: product.id,
+            imageData: product.imageData,
+            metadata: product.metadata,
+          ));
+        }
+        await _repository?.delete(product.id);
+      });
     }
   }
 
@@ -238,13 +278,13 @@ class ProductProvider extends ChangeNotifier {
   }
 
   Future<void> _loadFromRepository() async {
-    final repository = _repository;
-    if (repository == null) {
-      _loaded = true;
-      return;
+    final stored = await _repository?.getAll() ?? const <Product>[];
+    final archived = await _imageRepository?.getAll() ?? const <ProductImageRecord>[];
+    for (final image in archived) {
+      if (image.imageData.trim().isNotEmpty) {
+        _archivedImageData[image.id] = image.imageData;
+      }
     }
-
-    final stored = await repository.getAll();
     final byId = <String, Product>{
       for (final product in _products) product.id: product,
     };
