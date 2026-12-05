@@ -13,6 +13,7 @@ import 'package:stellar_pos/presentation/widgets/app_alert.dart';
 import 'package:stellar_pos/presentation/widgets/history_table_panel.dart';
 import 'package:stellar_pos/presentation/widgets/period_summary_panel.dart';
 import 'package:stellar_pos/presentation/widgets/product_search_bar.dart';
+import 'package:stellar_pos/presentation/sales/widgets/sales_product_breakdown_panel.dart';
 
 class SalesLayout extends StatefulWidget {
   const SalesLayout({super.key});
@@ -415,10 +416,22 @@ class _SalesLayoutState extends State<SalesLayout> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: PeriodSummaryPanel(
-                          metrics: summaryMetrics,
-                          rangeLabel:
-                              '${_date(range.start)} → ${_date(range.end.subtract(const Duration(days: 1)))}',
+                        child: Column(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: PeriodSummaryPanel(
+                                metrics: summaryMetrics,
+                                rangeLabel:
+                                    '${_date(range.start)} → ${_date(range.end.subtract(const Duration(days: 1)))}',
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Expanded(
+                              flex: 3,
+                              child: SalesProductBreakdownPanel(sales: sales),
+                            ),
+                          ],
                         ),
                       ),
                     ],
