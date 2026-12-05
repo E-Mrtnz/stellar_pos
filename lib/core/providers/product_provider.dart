@@ -247,7 +247,6 @@ class ProductProvider extends ChangeNotifier {
   void clearProducts() {
     if (_products.isEmpty) return;
     final removedProducts = List<Product>.of(_products);
-    final ids = removedProducts.map((product) => product.id).toList(growable: false);
     for (final product in removedProducts) {
       if (product.imageData.trim().isNotEmpty) {
         _archivedImageData[product.id] = product.imageData;
