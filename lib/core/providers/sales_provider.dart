@@ -396,7 +396,7 @@ class SalesProvider extends ChangeNotifier {
           lineTotal: lineSubtotal - lineDiscount,
           imageData: isElectronic && account != null
               ? account.imageData
-              : (product?.imageData ?? item.imageData),
+              : '',
           isElectronicBalance: isElectronic,
           hasGroupPricing: hasGroupPricing,
           isPrepared: item.isPrepared,
