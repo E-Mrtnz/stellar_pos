@@ -158,7 +158,7 @@ void main() {
           lineSubtotal: 2,
           discount: 0,
           lineTotal: 2,
-          imageData: 'BASE64_IMAGE_PAYLOAD',
+          imageData: '',
         ),
       ],
       subtotal: 2,
@@ -183,6 +183,7 @@ void main() {
       'imageData': 'LEGACY_BASE64',
     });
     expect(restored.imageData, 'LEGACY_BASE64');
+    expect(SaleItemRecord.fromMap(restored.toMap()).imageData, 'LEGACY_BASE64');
   });
 
 }
