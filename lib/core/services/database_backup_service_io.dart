@@ -65,6 +65,7 @@ class DatabaseBackupService {
 
   static const List<String> _backupBoxNames = <String>[
     StorageBoxes.products,
+    StorageBoxes.productImages,
     StorageBoxes.clients,
     StorageBoxes.providerRoutes,
     StorageBoxes.providerCatalog,
@@ -518,9 +519,15 @@ class DatabaseBackupService {
     }
 
     final rawBoxes = manifest['boxes'];
-    if (rawBoxes is! List ||
-        rawBoxes.length != _backupBoxNames.length ||
-        !rawBoxes.every((value) => _backupBoxNames.contains(value))) {
+    final currentBoxSet = _backupBoxNames.toSet();
+    final legacyBoxSet = currentBoxSet
+      ..remove(StorageBoxes.productImages);
+    final incomingBoxSet = rawBoxes is List ? rawBoxes.toSet() : <dynamic>{};
+    final hasCurrentBoxes = incomingBoxSet.length == rawBoxes?.length &&
+        incomingBoxSet.containsAll(currentBoxSet);
+    final hasLegacyBoxes = incomingBoxSet.length == rawBoxes?.length &&
+        incomingBoxSet.containsAll(legacyBoxSet);
+    if (rawBoxes is! List || (!hasCurrentBoxes && !hasLegacyBoxes)) {
       throw StateError(
         'El backup no contiene el conjunto de cajas de datos esperado por esta versión de STELLAR POS.',
       );
@@ -539,12 +546,17 @@ class DatabaseBackupService {
 
     for (var index = 0; index < _backupBoxNames.length; index++) {
       final boxName = _backupBoxNames[index];
-      final entry = archive.firstWhere(
+      final matchingEntries = archive.where(
         (item) => item.name == '$boxName.json' && item.isFile,
-        orElse: () => throw StateError(
-          'El backup está incompleto: falta la caja $boxName.',
-        ),
       );
+      if (matchingEntries.isEmpty && boxName == StorageBoxes.productImages &&
+          hasLegacyBoxes) {
+        restoredData[boxName] = <dynamic, dynamic>{};
+        continue;
+      }
+      final entry = matchingEntries.isEmpty
+          ? throw StateError('El backup está incompleto: falta la caja $boxName.')
+          : matchingEntries.first;
 
       final payload = jsonDecode(utf8.decode(entry.content));
       if (payload is! Map || payload['box'] != boxName) {
