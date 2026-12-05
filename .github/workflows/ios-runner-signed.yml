@@ -84,12 +84,12 @@ jobs:
           echo "PROFILE_UUID=$PROFILE_UUID" >> "$GITHUB_ENV"
           echo "PROFILE_TEAM=$PROFILE_TEAM" >> "$GITHUB_ENV"
 
-          # The imported Apple Development certificate may belong to a different
-          # free Personal Team than the provisioning profile's TeamIdentifier.
-          # This combination was successfully used by the Nov 28 signed IPA run.
-          # Keep the identity visible in logs, but do not require its suffix to
-          # equal PROFILE_TEAM; Xcode performs the actual signing compatibility checks.
+          # Use the exact installed development profile for manual signing.
+          # Automatic signing cannot discover this locally imported profile
+          # without authenticating to the Apple Developer portal.
           security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+          echo "PROFILE_UUID=$PROFILE_UUID"
+          echo "PROFILE_APP_ID=$PROFILE_APP_ID"
 
       - name: Resolve Flutter dependencies
         run: flutter pub get
@@ -118,10 +118,10 @@ jobs:
           target.build_configurations.each do |config|
             settings = config.build_settings
             settings['DEVELOPMENT_TEAM'] = 'B289A7CGJ5'
-            settings['CODE_SIGN_STYLE'] = 'Automatic'
+            settings['CODE_SIGN_STYLE'] = 'Manual'
             settings['CODE_SIGN_IDENTITY'] = 'Apple Development'
-            settings.delete('PROVISIONING_PROFILE')
-            settings.delete('PROVISIONING_PROFILE_SPECIFIER')
+            settings['PROVISIONING_PROFILE'] = ENV.fetch('PROFILE_UUID')
+            settings['PROVISIONING_PROFILE_SPECIFIER'] = ENV.fetch('PROFILE_UUID')
           end
 
           project.save
@@ -139,6 +139,9 @@ jobs:
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/StellarPOS.xcarchive" \
             DEVELOPMENT_TEAM=B289A7CGJ5 \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
             CODE_SIGNING_ALLOWED=YES \
             CODE_SIGNING_REQUIRED=YES \
             archive
