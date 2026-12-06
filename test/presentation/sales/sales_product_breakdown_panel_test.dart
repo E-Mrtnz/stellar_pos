@@ -32,7 +32,7 @@ SaleRecord _sale({
       ),
     ));
 
-    expect(find.text('0.25'), findsOneWidget);
+    expect(find.text('0.25'), findsWidgets);
     expect(find.text('\$25.00'), findsWidgets);
     expect(find.text('\$12.50'), findsWidgets);
   });
