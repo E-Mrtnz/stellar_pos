@@ -31,7 +31,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
   });
   final List<SaleRecord> sales;
   final Map<String, double> collectedBySale;
-  String _money(double value) => '\${value.toStringAsFixed(2)}';
+  String _money(double value) => '\\$${value.toStringAsFixed(2)}';
   String _quantity(double value) => value == value.roundToDouble()
       ? value.toInt().toString()
       : value.toStringAsFixed(2);
@@ -104,7 +104,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
             const Text('Capital de reposición y ganancia bruta correspondientes a los importes efectivamente cobrados en el período seleccionado.', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
             const SizedBox(height: 8),
             Row(children: [
-              _total('Unidades', '$totalQuantity'),
+              _total('Unidades', _quantity(totalQuantity)),
               _total('Ventas', _money(totalRevenue)),
               _total('Reposición', hasUnknownCosts ? '—' : _money(totalCost)),
               _total('Ganancia', hasUnknownCosts ? '—' : _money(totalProfit)),
