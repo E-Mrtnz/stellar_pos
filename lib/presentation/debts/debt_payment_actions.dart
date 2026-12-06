@@ -9,6 +9,9 @@ import 'package:stellar_pos/presentation/debts/debt_payment_dialog.dart';
 class DebtPaymentActions {
   const DebtPaymentActions._();
 
+  static String deleteConfirmationMessage(DebtMovement movement) =>
+                  deleteConfirmationMessage(movement),
+
   static Future<bool> edit(BuildContext context, DebtMovement movement) async {
     final debtProvider = context.read<DebtProvider>();
     final account = debtProvider.accountFor(movement.clientId);
