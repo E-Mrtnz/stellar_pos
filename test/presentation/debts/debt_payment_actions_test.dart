@@ -16,7 +16,7 @@ void main() {
 
     expect(
       DebtPaymentActions.deleteConfirmationMessage(movement),
-      '¿Deseas eliminar el abono de $42.45 de Alex?',
+      r'¿Deseas eliminar el abono de $42.45 de Alex?',
     );
   });
 }
