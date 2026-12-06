@@ -38,7 +38,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
 
   Map<String, _ProductBreakdown> _aggregate() {
     final result = <String, _ProductBreakdown>{};
-    void addItem(SaleItemRecord item, int direction) {
+    void addItem(SaleItemRecord item, int direction, double collectionRatio) {
       if (item.isElectronicBalance) return;
       final key = [
         item.productId,
@@ -50,7 +50,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
       result.putIfAbsent(
         key,
         () => _ProductBreakdown(name: item.productName, unit: item.unit),
-      ).add(item, direction);
+      ).add(item, direction, collectionRatio);
     }
 
     for (final sale in sales) {
