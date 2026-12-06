@@ -10,7 +10,7 @@ class DebtPaymentActions {
   const DebtPaymentActions._();
 
   static String deleteConfirmationMessage(DebtMovement movement) =>
-                  deleteConfirmationMessage(movement),
+      '¿Deseas eliminar el abono de \$${movement.amount.toStringAsFixed(2)} de ${movement.clientName}?';
 
   static Future<bool> edit(BuildContext context, DebtMovement movement) async {
     final debtProvider = context.read<DebtProvider>();
@@ -107,7 +107,7 @@ class DebtPaymentActions {
                   border: Border.all(color: AppColors.dangerRed.withAlpha(28)),
                 ),
                 child: Text(
-                  '¿Deseas eliminar el abono de \$${movement.amount.toStringAsFixed(2)} de ${movement.clientName}?',
+                  deleteConfirmationMessage(movement),
                   style: const TextStyle(
                     fontSize: 11,
                     height: 1.35,
