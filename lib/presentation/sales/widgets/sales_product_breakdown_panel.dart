@@ -31,7 +31,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
   });
   final List<SaleRecord> sales;
   final Map<String, double> collectedBySale;
-  String _money(double value) => '\\$${value.toStringAsFixed(2)}';
+  String _money(double value) => '\$${value.toStringAsFixed(2)}';
   String _quantity(double value) => value == value.roundToDouble()
       ? value.toInt().toString()
       : value.toStringAsFixed(2);
