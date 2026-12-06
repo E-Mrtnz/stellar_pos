@@ -7,6 +7,36 @@ import 'package:stellar_pos/presentation/sales/widgets/sales_product_breakdown_p
 SaleRecord _sale({
   required List<SaleItemRecord> items,
   String id = 'sale-1',
+  testWidgets('distribuye proporcionalmente los importes cobrados en un abono parcial', (tester) async {
+    final sale = _sale(items: [
+      _item(
+        id: 'partial',
+        productId: 'partial-product',
+        unit: 'unidad',
+        quantity: 1,
+        cost: 50,
+        lineTotal: 100,
+      ),
+    ]);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SizedBox(
+          width: 1100,
+          height: 700,
+          child: SalesProductBreakdownPanel(
+            sales: [sale],
+            collectedBySale: {'sale-1': 25},
+          ),
+        ),
+      ),
+    ));
+
+    expect(find.text('0.25'), findsOneWidget);
+    expect(find.text('\$25.00'), findsWidgets);
+    expect(find.text('\$12.50'), findsWidgets);
+  });
+
 }) => SaleRecord(
   id: id,
   ticketNumber: id,
@@ -57,7 +87,10 @@ void main() {
         body: SizedBox(
           width: 1100,
           height: 700,
-          child: SalesProductBreakdownPanel(sales: [sale]),
+          child: SalesProductBreakdownPanel(
+            sales: [sale],
+            collectedBySale: {'sale-1': 21},
+          ),
         ),
       ),
     ));
@@ -80,7 +113,10 @@ void main() {
         body: SizedBox(
           width: 1100,
           height: 700,
-          child: SalesProductBreakdownPanel(sales: [sale]),
+          child: SalesProductBreakdownPanel(
+            sales: [sale],
+            collectedBySale: {'sale-1': 5},
+          ),
         ),
       ),
     ));

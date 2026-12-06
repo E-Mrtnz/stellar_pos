@@ -13,6 +13,7 @@ import 'package:stellar_pos/presentation/widgets/app_alert.dart';
 import 'package:stellar_pos/presentation/widgets/history_table_panel.dart';
 import 'package:stellar_pos/presentation/widgets/period_summary_panel.dart';
 import 'package:stellar_pos/presentation/widgets/product_search_bar.dart';
+import 'package:stellar_pos/core/domain/services/sales_product_breakdown_service.dart';
 import 'package:stellar_pos/presentation/sales/widgets/sales_product_breakdown_panel.dart';
 
 class SalesLayout extends StatefulWidget {
@@ -26,6 +27,8 @@ enum _SalesPeriod { daily, weekly, monthly, yearly, custom }
 enum _SalesPaymentFilter { all, cash, card, transfer, credit, payment }
 
 enum _SalesTypeFilter { all, products, electronic }
+
+enum _SalesContentView { history, productBreakdown }
 
 class _SalesHistoryEntry {
   final SaleRecord? sale;
@@ -54,6 +57,9 @@ class _SalesLayoutState extends State<SalesLayout> {
   _SalesPeriod _period = _SalesPeriod.daily;
   _SalesPaymentFilter _paymentFilter = _SalesPaymentFilter.all;
   _SalesTypeFilter _typeFilter = _SalesTypeFilter.all;
+  _SalesContentView _contentView = _SalesContentView.history;
+  final SalesProductBreakdownService _breakdownService =
+      const SalesProductBreakdownService();
   DateTime _anchorDate = DateTime.now();
   DateTime? _customStart;
   DateTime? _customEnd;
@@ -318,6 +324,15 @@ class _SalesLayoutState extends State<SalesLayout> {
         debtProvider,
       );
       final range = _range();
+      final breakdownCollectedBySale = _breakdownService.collectedBySaleInRange(
+        sales: salesProvider.sales,
+        movements: debtProvider.movements,
+        start: range.start,
+        end: range.end,
+      );
+      final breakdownSales = salesProvider.sales
+          .where((sale) => (breakdownCollectedBySale[sale.id] ?? 0) > 0.005)
+          .toList(growable: false);
       final totalSold = sales.fold(
         0.0,
         (sum, sale) => sum + sale.effectiveTotal,
@@ -396,42 +411,32 @@ class _SalesLayoutState extends State<SalesLayout> {
             ),
             const SizedBox(height: 12),
             _buildFilters(),
+            const SizedBox(height: 10),
+            _buildContentSelector(),
             const SizedBox(height: 12),
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final keyboardVisible =
                       MediaQuery.viewInsetsOf(context).bottom > 0;
-                  // Keep the history usable while the on-screen keyboard is open.
-                  // Hide the side summary temporarily rather than squeezing it into
-                  // the reduced height and causing a bottom overflow.
+                  final content = _contentView == _SalesContentView.history
+                      ? _buildList(history, paidBySale)
+                      : SalesProductBreakdownPanel(
+                          sales: breakdownSales,
+                          collectedBySale: breakdownCollectedBySale,
+                        );
                   if (keyboardVisible) {
-                    return _buildList(history, paidBySale);
+                    return content;
                   }
                   return Row(
                     children: [
-                      Expanded(
-                        flex: 3,
-                        child: _buildList(history, paidBySale),
-                      ),
+                      Expanded(flex: 3, child: content),
                       const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: PeriodSummaryPanel(
-                                metrics: summaryMetrics,
-                                rangeLabel:
-                                    '${_date(range.start)} → ${_date(range.end.subtract(const Duration(days: 1)))}',
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Expanded(
-                              flex: 3,
-                              child: SalesProductBreakdownPanel(sales: sales),
-                            ),
-                          ],
+                        child: PeriodSummaryPanel(
+                          metrics: summaryMetrics,
+                          rangeLabel:
+                              '${_date(range.start)} → ${_date(range.end.subtract(const Duration(days: 1)))}',
                         ),
                       ),
                     ],
@@ -452,6 +457,58 @@ class _SalesLayoutState extends State<SalesLayout> {
       );
     },
   );
+
+  Widget _buildContentSelector() => Row(
+    children: [
+      Expanded(
+        child: _contentViewButton(
+          view: _SalesContentView.history,
+          label: 'Historial de ventas',
+          icon: Icons.receipt_long_outlined,
+        ),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        child: _contentViewButton(
+          view: _SalesContentView.productBreakdown,
+          label: 'Desglose por producto',
+          icon: Icons.analytics_outlined,
+        ),
+      ),
+    ],
+  );
+
+  Widget _contentViewButton({
+    required _SalesContentView view,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _contentView == view;
+    return SizedBox(
+      height: 40,
+      child: selected
+          ? FilledButton.icon(
+              onPressed: () => setState(() => _contentView = view),
+              icon: Icon(icon, size: 16),
+              label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+            )
+          : OutlinedButton.icon(
+              onPressed: () => setState(() => _contentView = view),
+              icon: Icon(icon, size: 16),
+              label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.textSecondary,
+                side: const BorderSide(color: AppColors.border),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
+            ),
+    );
+  }
 
   Widget _buildHeader() => Row(
     children: [

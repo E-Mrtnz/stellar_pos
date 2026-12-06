@@ -7,26 +7,34 @@ class _ProductBreakdown {
   _ProductBreakdown({required this.name, required this.unit, });
   final String name;
   final String unit;
-  int quantity = 0;
+  double quantity = 0;
   double revenue = 0;
   double replacementCost = 0;
   bool hasUnknownCost = false;
 
-  void add(SaleItemRecord item, int direction) {
-    quantity += item.quantity * direction;
-    revenue += item.lineTotal * direction;
+  void add(SaleItemRecord item, int direction, double collectionRatio) {
+    quantity += item.quantity * direction * collectionRatio;
+    revenue += item.lineTotal * direction * collectionRatio;
     if (item.cost > 0) {
-      replacementCost += item.cost * item.quantity * direction;
-    } else {
+      replacementCost += item.cost * item.quantity * direction * collectionRatio;
+    } else if (collectionRatio > 0.005) {
       hasUnknownCost = true;
     }
   }
 }
 
 class SalesProductBreakdownPanel extends StatelessWidget {
-  const SalesProductBreakdownPanel({super.key, required this.sales});
+  const SalesProductBreakdownPanel({
+    super.key,
+    required this.sales,
+    required this.collectedBySale,
+  });
   final List<SaleRecord> sales;
-  String _money(double value) => '\$${value.toStringAsFixed(2)}';
+  final Map<String, double> collectedBySale;
+  String _money(double value) => '\${value.toStringAsFixed(2)}';
+  String _quantity(double value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toStringAsFixed(2);
 
   Map<String, _ProductBreakdown> _aggregate() {
     final result = <String, _ProductBreakdown>{};
@@ -46,11 +54,24 @@ class SalesProductBreakdownPanel extends StatelessWidget {
     }
 
     for (final sale in sales) {
-      if (sale.isAnnulled) continue;
-      for (final item in sale.items) { addItem(item, 1); }
+      if (sale.isAnnulled || sale.effectiveTotal <= 0.005) continue;
+      final collected = (collectedBySale[sale.id] ?? 0)
+          .clamp(0, sale.effectiveTotal)
+          .toDouble();
+      final collectionRatio = (collected / sale.effectiveTotal)
+          .clamp(0, 1)
+          .toDouble();
+      if (collectionRatio <= 0.005) continue;
+      for (final item in sale.items) {
+        addItem(item, 1, collectionRatio);
+      }
       for (final operation in sale.operations) {
-        for (final item in operation.itemsOut) { addItem(item, -1); }
-        for (final item in operation.itemsIn) { addItem(item, 1); }
+        for (final item in operation.itemsOut) {
+          addItem(item, -1, collectionRatio);
+        }
+        for (final item in operation.itemsIn) {
+          addItem(item, 1, collectionRatio);
+        }
       }
     }
     result.removeWhere((_, value) => value.quantity <= 0);
@@ -61,7 +82,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = _aggregate().values.toList()
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final totalQuantity = rows.fold<int>(0, (sum, row) => sum + row.quantity);
+    final totalQuantity = rows.fold<double>(0, (sum, row) => sum + row.quantity);
     final totalRevenue = rows.fold<double>(0, (sum, row) => sum + row.revenue);
     final hasUnknownCosts = rows.any((row) => row.hasUnknownCost);
     final totalCost = rows.fold<double>(0, (sum, row) => sum + row.replacementCost);
@@ -80,7 +101,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
           children: [
             const Text('Desglose de ganancias por producto', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            const Text('Capital de reposición y ganancia bruta de los artículos vendidos en el período seleccionado.', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
+            const Text('Capital de reposición y ganancia bruta correspondientes a los importes efectivamente cobrados en el período seleccionado.', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
             const SizedBox(height: 8),
             Row(children: [
               _total('Unidades', '$totalQuantity'),
@@ -113,7 +134,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
                             final costKnown = !row.hasUnknownCost;
                             return DataRow(cells: [
                               DataCell(SizedBox(width: 150, child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)))),
-                              DataCell(Text('${row.quantity}')),
+                              DataCell(Text(_quantity(row.quantity))),
                               DataCell(Text(_money(row.revenue))),
                               DataCell(Text(costKnown ? _money(row.replacementCost) : '—')),
                               DataCell(Text(costKnown ? _money(row.revenue - row.replacementCost) : '—', style: TextStyle(color: costKnown ? AppColors.successGreen : AppColors.textMuted, fontWeight: FontWeight.w700))),
