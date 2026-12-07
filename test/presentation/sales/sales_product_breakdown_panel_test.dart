@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:stellar_pos/core/models/sale.dart';
+import 'package:stellar_pos/core/models/product.dart';
 import 'package:stellar_pos/presentation/sales/widgets/sales_product_breakdown_panel.dart';
 
 SaleRecord _sale({
@@ -45,8 +46,22 @@ SaleItemRecord _item({
   lineTotal: lineTotal,
 );
 
+Product _product(String id, double cost) => Product(
+  id: id,
+  name: 'Coca-Cola',
+  unit: 'unidad',
+  department: '',
+  cost: cost,
+  price: 1,
+  stock: 10,
+  minStock: 0,
+  maxStock: 20,
+  category: '',
+  barcode: id,
+);
+
 void main() {
-  testWidgets('separa presentaciones y calcula reposición con costo histórico', (tester) async {
+  testWidgets('separa presentaciones y calcula reposición con costo actual de inventario', (tester) async {
     final sale = _sale(items: [
       _item(id: 'can', productId: 'coke-can', unit: '355 ml', quantity: 12, cost: .70, lineTotal: 12),
       _item(id: 'bottle', productId: 'coke-bottle', unit: '1.25 L', quantity: 6, cost: 1, lineTotal: 9),
@@ -60,6 +75,7 @@ void main() {
           child: SalesProductBreakdownPanel(
             sales: [sale],
             collectedBySale: {'sale-1': 21},
+            products: [_product('coke-can', .70), _product('coke-bottle', 1)],
           ),
         ),
       ),
@@ -73,7 +89,7 @@ void main() {
     expect(find.text('\$3.00'), findsWidgets);
   });
 
-  testWidgets('no inventa ganancia cuando una línea no tiene costo válido', (tester) async {
+  testWidgets('excluye el producto sin costo actual del total de ganancia', (tester) async {
     final sale = _sale(items: [
       _item(id: 'unknown', productId: 'unknown-cost', unit: 'unidad', quantity: 2, cost: 0, lineTotal: 5),
     ]);
@@ -86,6 +102,7 @@ void main() {
           child: SalesProductBreakdownPanel(
             sales: [sale],
             collectedBySale: {'sale-1': 5},
+            products: const [],
           ),
         ),
       ),
@@ -95,7 +112,7 @@ void main() {
     expect(find.text('—'), findsWidgets);
   });
 
-  testWidgets('distribuye proporcionalmente los importes cobrados en un abono parcial', (tester) async {
+  testWidgets('mantiene unidades enteras aunque el abono sea parcial y prorratea importes', (tester) async {
     final sale = _sale(items: [
       _item(
         id: 'partial',
@@ -115,12 +132,13 @@ void main() {
           child: SalesProductBreakdownPanel(
             sales: [sale],
             collectedBySale: {'sale-1': 25},
+            products: [_product('partial-product', 50)],
           ),
         ),
       ),
     ));
 
-    expect(find.text('0.25'), findsWidgets);
+    expect(find.text('1'), findsWidgets);
     expect(find.text('\$25.00'), findsWidgets);
     expect(find.text('\$12.50'), findsWidgets);
   });
