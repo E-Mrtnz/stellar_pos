@@ -7,12 +7,6 @@
 
     The path provided below has to start and end with a slash "/" in order for
     it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
   -->
   <base href="$FLUTTER_BASE_HREF">
 
@@ -22,19 +16,33 @@
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="STELLAR POS: sistema de punto de venta para administrar ventas, inventario y operaciones de tu negocio.">
 
-  <!-- iOS meta tags & icons -->
+  <!-- PWA and iOS install metadata -->
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="STELLAR POS">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
+  <!-- Favicon and install manifest -->
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="manifest" href="manifest.json">
 
   <title>STELLAR POS</title>
-  <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    // HTTPS (or localhost) is required by browsers for Service Workers.
+    // Registration is intentionally independent from Flutter startup so
+    // local Hive initialization is never blocked by cache installation.
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('stellar_pos_sw.js', { scope: './' })
+          .catch(function (error) {
+            console.warn('STELLAR POS offline cache could not be registered:', error);
+          });
+      });
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
