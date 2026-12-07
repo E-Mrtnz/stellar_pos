@@ -63,8 +63,8 @@ Product _product(String id, double cost) => Product(
 void main() {
   testWidgets('separa presentaciones y calcula reposición con costo actual de inventario', (tester) async {
     final sale = _sale(items: [
-      _item(id: 'can', productId: 'coke-can', unit: '355 ml', quantity: 12, cost: .70, lineTotal: 12),
-      _item(id: 'bottle', productId: 'coke-bottle', unit: '1.25 L', quantity: 6, cost: 1, lineTotal: 9),
+      _item(id: 'can', productId: 'coke-can', unit: '355 ml', quantity: 12, cost: 0, lineTotal: 12),
+      _item(id: 'bottle', productId: 'coke-bottle', unit: '1.25 L', quantity: 6, cost: 0, lineTotal: 9),
     ]);
 
     await tester.pumpWidget(MaterialApp(
