@@ -116,3 +116,14 @@ jobs:
 
       - name: Build Flutter Web release
         run: flutter build web --release
+
+      - name: Verify PWA app-shell build assets
+        run: |
+          test -s build/web/index.html
+          test -s build/web/flutter_bootstrap.js
+          test -s build/web/flutter.js
+          test -s build/web/main.dart.js
+          test -s build/web/manifest.json
+          test -s build/web/stellar_pos_sw.js
+          test -s build/web/icons/Icon-192.png
+          test -s build/web/icons/Icon-512.png
