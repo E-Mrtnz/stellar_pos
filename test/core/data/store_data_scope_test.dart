@@ -5,7 +5,7 @@ import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
 void main() {
   group('StoreDataScope', () {
     test('local scope is explicit and has no store ID', () {
-      const scope = StoreDataScope.local;
+      final scope = StoreDataScope.local;
 
       expect(scope.isLocal, isTrue);
       expect(scope.isCloudStore, isFalse);
@@ -58,7 +58,7 @@ void main() {
       expect(first, sameStore);
       expect(first.hashCode, sameStore.hashCode);
       expect(first, isNot(otherStore));
-      expect(first, isNot(const StoreDataScope.local));
+      expect(first, isNot(StoreDataScope.local));
     });
   });
 }
