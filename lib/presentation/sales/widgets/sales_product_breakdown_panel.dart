@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:stellar_pos/core/constants/app_constants.dart';
 import 'package:stellar_pos/core/models/sale.dart';
+import 'package:stellar_pos/core/models/product.dart';
 
 class _ProductBreakdown {
   _ProductBreakdown({required this.name, required this.unit, });
@@ -12,11 +13,11 @@ class _ProductBreakdown {
   double replacementCost = 0;
   bool hasUnknownCost = false;
 
-  void add(SaleItemRecord item, int direction, double collectionRatio) {
-    quantity += item.quantity * direction * collectionRatio;
+  void add(SaleItemRecord item, Product? product, int direction, double collectionRatio) {
+    quantity += item.quantity * direction;
     revenue += item.lineTotal * direction * collectionRatio;
-    if (item.cost > 0) {
-      replacementCost += item.cost * item.quantity * direction * collectionRatio;
+    if (product != null && product.cost > 0) {
+      replacementCost += product.cost * item.quantity * direction * collectionRatio;
     } else if (collectionRatio > 0.005) {
       hasUnknownCost = true;
     }
@@ -28,9 +29,11 @@ class SalesProductBreakdownPanel extends StatelessWidget {
     super.key,
     required this.sales,
     required this.collectedBySale,
+    required this.products,
   });
   final List<SaleRecord> sales;
   final Map<String, double> collectedBySale;
+  final List<Product> products;
   String _money(double value) => '\$${value.toStringAsFixed(2)}';
   String _quantity(double value) => value == value.roundToDouble()
       ? value.toInt().toString()
@@ -38,6 +41,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
 
   Map<String, _ProductBreakdown> _aggregate() {
     final result = <String, _ProductBreakdown>{};
+    final catalog = <String, Product>{for (final product in products) product.id: product};
     void addItem(SaleItemRecord item, int direction, double collectionRatio) {
       if (item.isElectronicBalance) return;
       final key = [
@@ -50,7 +54,7 @@ class SalesProductBreakdownPanel extends StatelessWidget {
       result.putIfAbsent(
         key,
         () => _ProductBreakdown(name: item.productName, unit: item.unit),
-      ).add(item, direction, collectionRatio);
+      ).add(item, catalog[item.productId], direction, collectionRatio);
     }
 
     for (final sale in sales) {
@@ -85,8 +89,9 @@ class SalesProductBreakdownPanel extends StatelessWidget {
     final totalQuantity = rows.fold<double>(0, (sum, row) => sum + row.quantity);
     final totalRevenue = rows.fold<double>(0, (sum, row) => sum + row.revenue);
     final hasUnknownCosts = rows.any((row) => row.hasUnknownCost);
-    final totalCost = rows.fold<double>(0, (sum, row) => sum + row.replacementCost);
-    final totalProfit = totalRevenue - totalCost;
+    final knownRows = rows.where((row) => !row.hasUnknownCost);
+    final totalCost = knownRows.fold<double>(0, (sum, row) => sum + row.replacementCost);
+    final totalProfit = knownRows.fold<double>(0, (sum, row) => sum + row.revenue - row.replacementCost);
 
     return Container(
       decoration: BoxDecoration(
@@ -102,13 +107,6 @@ class SalesProductBreakdownPanel extends StatelessWidget {
             const Text('Desglose de ganancias por producto', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             const Text('Capital de reposición y ganancia bruta correspondientes a los importes efectivamente cobrados en el período seleccionado.', style: TextStyle(fontSize: 10, color: AppColors.textSecondary)),
-            const SizedBox(height: 8),
-            Row(children: [
-              _total('Unidades', _quantity(totalQuantity)),
-              _total('Ventas', _money(totalRevenue)),
-              _total('Reposición', hasUnknownCosts ? '—' : _money(totalCost)),
-              _total('Ganancia', hasUnknownCosts ? '—' : _money(totalProfit)),
-            ]),
             const SizedBox(height: 8),
             Expanded(
               child: rows.isEmpty
@@ -132,7 +130,9 @@ class SalesProductBreakdownPanel extends StatelessWidget {
                           rows: rows.map((row) {
                             final label = row.unit.trim().isEmpty ? row.name : '${row.name} · ${row.unit}';
                             final costKnown = !row.hasUnknownCost;
-                            return DataRow(cells: [
+                            return DataRow(
+                              color: WidgetStatePropertyAll(costKnown ? Colors.transparent : const Color(0xFFFFF8E5)),
+                              cells: [
                               DataCell(SizedBox(width: 150, child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)))),
                               DataCell(Text(_quantity(row.quantity))),
                               DataCell(Text(_money(row.revenue))),
@@ -140,9 +140,19 @@ class SalesProductBreakdownPanel extends StatelessWidget {
                               DataCell(Text(costKnown ? _money(row.revenue - row.replacementCost) : '—', style: TextStyle(color: costKnown ? AppColors.successGreen : AppColors.textMuted, fontWeight: FontWeight.w700))),
                             ]);
                           }).toList(growable: false),
+                          ),
                         ),
                       ),
                     ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                Expanded(child: Text('TOTAL  ${_quantity(totalQuantity)} unidades', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+                Expanded(child: Text('Ventas  ${_money(totalRevenue)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+                Expanded(child: Text('Reposición  ${_money(totalCost)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+                Expanded(child: Text('Ganancia  ${_money(totalProfit)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.successGreen))),
+              ]),
             ),
             if (hasUnknownCosts)
               const Padding(
