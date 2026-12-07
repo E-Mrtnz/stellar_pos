@@ -47,3 +47,24 @@ For the selected host:
 `test/web_pwa_app_shell_test.dart` verifies the install manifest, secure-context registration, and the key cache/isolation rules in the Service Worker source. CI must also build the Flutter Web release artifact.
 
 These automated checks do not replace browser-level validation of installation, offline reload, worker updates, IndexedDB persistence, or Safari/iPadOS behavior.
+
+
+## Persistencia y copias de seguridad Web
+
+Hive CE usa IndexedDB como backend en Web. Los datos comerciales siguen almacenándose en Hive; Cache Storage se limita a los recursos de la aplicación y no es un sustituto de la base de datos.
+
+La ruta de directorio local de `LocalStorage.databaseDirectoryPath()` es una API nativa y ahora falla explícitamente en Web, donde no existe una ruta de archivos equivalente. No se debe utilizar para localizar los datos de IndexedDB.
+
+La generación de backups Web construye el archivo ZIP caja por caja y añade cada payload directamente al archivo, evitando mantener simultáneamente un mapa completo de todos los payloads JSON y la copia del archivo ZIP. La restauración aún requiere memoria para el ZIP seleccionado, el archivo descomprimido, los datos validados y el punto de recuperación. Por ello, esta mejora reduce duplicación temporal, pero **no elimina el límite de memoria del navegador**. Los backups grandes deben validarse con datos representativos en Safari/iPadOS y Chrome antes de considerarlos aptos para producción.
+
+### Matriz manual pendiente en navegadores reales
+
+- Abrir la aplicación online, crear registros sintéticos y confirmar que sobreviven a una recarga.
+- Cerrar completamente el navegador o la PWA instalada, volver a abrirla y comprobar que los registros siguen presentes.
+- Repetir con Safari en iPadOS y Chrome en escritorio/Android.
+- Desconectar la red después de la primera carga satisfactoria y comprobar que la interfaz y los datos locales siguen disponibles.
+- Volver a conectar la red y confirmar que la app no duplica ni elimina datos locales.
+- Crear un backup, comprobar que el ZIP se puede abrir y restaurarlo en una instalación de prueba.
+- Repetir con un volumen de datos similar al de una tienda real y observar memoria, duración y estabilidad.
+
+Estas comprobaciones requieren ejecutar la app servida por HTTPS en dispositivos/navegadores reales; el build de CI no puede sustituirlas.
