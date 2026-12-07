@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 
@@ -5,8 +6,18 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const boxName = 'stellar_pos_web_indexeddb_validation';
+  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
 
   setUp(() async {
+    // The browser test runner does not install the path_provider web plugin.
+    // Hive CE still requests its default directory during initFlutter; provide
+    // a harmless test-only response while the actual box backend remains
+    // IndexedDB in Chrome.
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, (call) async {
+      if (call.method == 'getApplicationDocumentsDirectory') return '/';
+      throw MissingPluginException('Unexpected path_provider call: ${call.method}');
+    });
     await Hive.initFlutter();
     if (Hive.isBoxOpen(boxName)) {
       await Hive.box<dynamic>(boxName).clear();
@@ -18,6 +29,8 @@ void main() {
 
   tearDown(() async {
     await Hive.close();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, null);
   });
 
   test('Hive CE persists records in the browser IndexedDB backend', () async {
