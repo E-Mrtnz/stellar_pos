@@ -22,7 +22,8 @@ function isApplicationResource(url) {
   if (/\/(__|api|identitytoolkit|securetoken|googleapis)(\/|$)/i.test(path)) {
     return false;
   }
-  return path.endsWith('/index.html') ||
+  return path.endsWith('/') ||
+    path.endsWith('/index.html') ||
     path.endsWith('/flutter_bootstrap.js') ||
     path.endsWith('/flutter.js') ||
     path.endsWith('/main.dart.js') ||
