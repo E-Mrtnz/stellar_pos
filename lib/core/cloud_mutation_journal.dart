@@ -233,7 +233,16 @@ class CloudMutationJournal {
 
   CloudMutationJournalEntry _decode(Object? raw) {
     if (raw is! Map) throw const FormatException('Registro de diario corrupto.');
-    return CloudMutationJournalEntry.fromMap(Map<String, dynamic>.from(raw));
+    final entry =
+        CloudMutationJournalEntry.fromMap(Map<String, dynamic>.from(raw));
+    // Validate persisted intent before invoking the local applier. A corrupt
+    // record must never be allowed to mutate business data during recovery.
+    try {
+      _validate(entry);
+    } on Object catch (error) {
+      throw FormatException('Registro de diario inválido: $error');
+    }
+    return entry;
   }
 
   void _validate(CloudMutationJournalEntry entry) {
