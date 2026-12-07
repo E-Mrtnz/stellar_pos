@@ -43,6 +43,7 @@ void main() {
       expect(worker, contains('self.addEventListener(\'fetch\''));
       expect(worker, contains('request.mode === \'navigate\''));
       expect(worker, contains('cache: \'no-store\''));
+      expect(worker, contains('flutter.js'));
       expect(worker, contains('identitytoolkit'));
       expect(worker, contains('googleapis'));
       expect(worker, contains('url.origin !== self.location.origin'));
