@@ -165,14 +165,4 @@ class SalesProductBreakdownPanel extends StatelessWidget {
     );
   }
 
-  Widget _total(String label, String value) => Expanded(
-    child: Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: const TextStyle(fontSize: 9, color: AppColors.textSecondary)),
-        const SizedBox(height: 2),
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-      ]),
-    ),
-  );
 }
