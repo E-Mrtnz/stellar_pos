@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -39,6 +40,11 @@ class LocalStorage {
   }
 
   static Future<String> databaseDirectoryPath() async {
+    if (kIsWeb) {
+      throw UnsupportedError(
+        'El almacenamiento Web de STELLAR POS utiliza IndexedDB y no expone una ruta de directorio local.',
+      );
+    }
     await initialize();
     final directory = await getApplicationDocumentsDirectory();
     return directory.path;
