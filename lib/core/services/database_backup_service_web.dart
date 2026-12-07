@@ -198,8 +198,10 @@ class DatabaseBackupService {
 
   static Future<Uint8List> _createSafetyBackup() async {
     await LocalStorage.flush();
-    final payloads = <String, List<int>>{};
-    payloads['manifest.json'] = utf8.encode(jsonEncode(<String, dynamic>{
+    // Keep the recovery archive construction incremental too, avoiding a
+    // second full map of encoded payloads while the ZIP is assembled.
+    final archive = Archive();
+    final manifestBytes = utf8.encode(jsonEncode(<String, dynamic>{
       'format': _format,
       'version': _formatVersion,
       'schemaVersion': StorageSchema.currentVersion,
@@ -208,6 +210,10 @@ class DatabaseBackupService {
       'boxes': _boxNames,
       'compression': 'none',
     }));
+    archive.addFile(
+      ArchiveFile('manifest.json', manifestBytes.length, manifestBytes)
+        ..compress = false,
+    );
     for (final name in _boxNames) {
       final box = await LocalStorage.openBox(name);
       final entries = <Map<String, dynamic>>[
@@ -217,15 +223,14 @@ class DatabaseBackupService {
             'value': _jsonSafeValue(box.get(key)),
           },
       ];
-      payloads['$name.json'] = utf8.encode(jsonEncode(<String, dynamic>{
+      final payload = utf8.encode(jsonEncode(<String, dynamic>{
         'box': name,
         'entries': entries,
       }));
-    }
-    final archive = Archive();
-    for (final entry in payloads.entries) {
-      archive.addFile(ArchiveFile(entry.key, entry.value.length, entry.value)
-        ..compress = false);
+      archive.addFile(
+        ArchiveFile('$name.json', payload.length, payload)..compress = false,
+      );
+      await Future<void>.delayed(Duration.zero);
     }
     final encoded = ZipEncoder().encode(archive);
     if (encoded == null || encoded.isEmpty) {
