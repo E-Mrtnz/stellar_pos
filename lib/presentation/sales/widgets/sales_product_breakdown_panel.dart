@@ -110,36 +110,67 @@ class SalesProductBreakdownPanel extends StatelessWidget {
             const SizedBox(height: 8),
             Expanded(
               child: rows.isEmpty
-                  ? const Center(child: Text('No hay productos vendidos en este período.', style: TextStyle(fontSize: 11, color: AppColors.textSecondary)))
-                  : SingleChildScrollView(
-                      child: SingleChildScrollView(
+                  ? const Center(
+                      child: Text(
+                        'No hay productos vendidos en este período.',
+                        style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                      ),
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        child: DataTable(
-                          headingRowHeight: 34,
-                          dataRowMinHeight: 38,
-                          dataRowMaxHeight: 48,
-                          columnSpacing: 14,
-                          horizontalMargin: 4,
-                          columns: const [
-                            DataColumn(label: Text('Producto / presentación')),
-                            DataColumn(label: Text('Cant.'), numeric: true),
-                            DataColumn(label: Text('Venta'), numeric: true),
-                            DataColumn(label: Text('Reposición'), numeric: true),
-                            DataColumn(label: Text('Ganancia'), numeric: true),
-                          ],
-                          rows: rows.map((row) {
-                            final label = row.unit.trim().isEmpty ? row.name : '${row.name} · ${row.unit}';
-                            final costKnown = !row.hasUnknownCost;
-                            return DataRow(
-                              color: WidgetStatePropertyAll(costKnown ? Colors.transparent : const Color(0xFFFFF8E5)),
-                              cells: [
-                              DataCell(SizedBox(width: 150, child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)))),
-                              DataCell(Text(_quantity(row.quantity))),
-                              DataCell(Text(_money(row.revenue))),
-                              DataCell(Text(costKnown ? _money(row.replacementCost) : '—')),
-                              DataCell(Text(costKnown ? _money(row.revenue - row.replacementCost) : '—', style: TextStyle(color: costKnown ? AppColors.successGreen : AppColors.textMuted, fontWeight: FontWeight.w700))),
-                            ]);
-                          }).toList(growable: false),
+                        child: SizedBox(
+                          width: constraints.maxWidth < 690 ? 690 : constraints.maxWidth,
+                          child: Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.fromLTRB(14, 10, 14, 9),
+                                color: AppColors.inputBackground,
+                                child: const Row(
+                                  children: [
+                                    Expanded(flex: 4, child: Text('Producto / presentación', style: AppTextStyles.ticketLabel)),
+                                    SizedBox(width: 72, child: Text('Cant.', textAlign: TextAlign.right, style: AppTextStyles.ticketLabel)),
+                                    SizedBox(width: 100, child: Text('Venta', textAlign: TextAlign.right, style: AppTextStyles.ticketLabel)),
+                                    SizedBox(width: 110, child: Text('Reposición', textAlign: TextAlign.right, style: AppTextStyles.ticketLabel)),
+                                    SizedBox(width: 105, child: Text('Ganancia', textAlign: TextAlign.right, style: AppTextStyles.ticketLabel)),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                child: ListView.separated(
+                                  itemCount: rows.length,
+                                  separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.border),
+                                  itemBuilder: (context, index) {
+                                    final row = rows[index];
+                                    final label = row.unit.trim().isEmpty ? row.name : '${row.name} · ${row.unit}';
+                                    final costKnown = !row.hasUnknownCost;
+                                    return Container(
+                                      color: costKnown ? AppColors.cardBackground : const Color(0xFFFFF8E5),
+                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            flex: 4,
+                                            child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                          ),
+                                          SizedBox(width: 72, child: Text(_quantity(row.quantity), textAlign: TextAlign.right,
+                                            style: const TextStyle(fontSize: 11))),
+                                          SizedBox(width: 100, child: Text(_money(row.revenue), textAlign: TextAlign.right,
+                                            style: const TextStyle(fontSize: 11))),
+                                          SizedBox(width: 110, child: Text(costKnown ? _money(row.replacementCost) : '—',
+                                            textAlign: TextAlign.right, style: const TextStyle(fontSize: 11))),
+                                          SizedBox(width: 105, child: Text(costKnown ? _money(row.revenue - row.replacementCost) : '—',
+                                            textAlign: TextAlign.right,
+                                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+                                              color: costKnown ? AppColors.successGreen : AppColors.textMuted))),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
