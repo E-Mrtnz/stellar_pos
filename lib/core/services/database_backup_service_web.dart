@@ -102,9 +102,11 @@ class DatabaseBackupService {
     await LocalStorage.flush();
     onProgress?.call(0.04);
 
-    final payloads = <String, List<int>>{};
-    var fileCount = 0;
-    final manifest = <String, dynamic>{
+    // Build the ZIP archive as we visit each box. Keeping a separate map of
+    // every encoded JSON payload and then copying those payloads into Archive
+    // doubled the largest temporary memory footprint on browser devices.
+    final archive = Archive();
+    final manifestBytes = utf8.encode(jsonEncode(<String, dynamic>{
       'format': _format,
       'version': _formatVersion,
       'schemaVersion': StorageSchema.currentVersion,
@@ -112,9 +114,13 @@ class DatabaseBackupService {
       'platform': 'web',
       'boxes': _boxNames,
       'compression': 'none',
-    };
-    payloads['manifest.json'] = utf8.encode(jsonEncode(manifest));
+    }));
+    archive.addFile(
+      ArchiveFile('manifest.json', manifestBytes.length, manifestBytes)
+        ..compress = false,
+    );
 
+    var fileCount = 0;
     for (var index = 0; index < _boxNames.length; index++) {
       final name = _boxNames[index];
       final box = await LocalStorage.openBox(name);
@@ -126,18 +132,15 @@ class DatabaseBackupService {
         });
       }
       fileCount += entries.length;
-      payloads['$name.json'] = utf8.encode(jsonEncode(<String, dynamic>{
+      final payload = utf8.encode(jsonEncode(<String, dynamic>{
         'box': name,
         'entries': entries,
       }));
+      archive.addFile(
+        ArchiveFile('$name.json', payload.length, payload)..compress = false,
+      );
       onProgress?.call(0.08 + ((index + 1) / _boxNames.length) * 0.42);
       await Future<void>.delayed(Duration.zero);
-    }
-
-    final archive = Archive();
-    for (final entry in payloads.entries) {
-      archive.addFile(ArchiveFile(entry.key, entry.value.length, entry.value)
-        ..compress = false);
     }
     final encoded = ZipEncoder().encode(archive);
     if (encoded == null || encoded.isEmpty) {
