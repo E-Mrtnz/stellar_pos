@@ -178,12 +178,17 @@ class SalesProductBreakdownPanel extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Row(children: [
-                Expanded(child: Text('TOTAL  ${_quantity(totalQuantity)} unidades', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
-                Expanded(child: Text('Ventas  ${_money(totalRevenue)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
-                Expanded(child: Text('Reposición  ${_money(totalCost)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
-                Expanded(child: Text('Ganancia  ${_money(totalProfit)}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.successGreen))),
-              ]),
+              child: Container(
+                color: AppColors.inputBackground,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                child: Row(children: [
+                  const Expanded(flex: 4, child: Text('TOTAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                  SizedBox(width: 72, child: Text(_quantity(totalQuantity), textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                  SizedBox(width: 100, child: Text(_money(totalRevenue), textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                  SizedBox(width: 110, child: Text(_money(totalCost), textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                  SizedBox(width: 105, child: Text(_money(totalProfit), textAlign: TextAlign.right, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.successGreen))),
+                ]),
+              ),
             ),
             if (hasUnknownCosts)
               const Padding(
