@@ -20,7 +20,7 @@ When the project upgrades to a Flutter version that supports content hashing, th
 - Same-origin application resources use network-first behavior. A fresh response replaces the cached response; if the network is unavailable, the previous cached response is used.
 - Navigation requests fall back to the cached `index.html`, allowing the app shell to reopen after a successful online visit.
 - Firebase, Google APIs, authentication endpoints, non-GET requests, and cross-origin requests are not intercepted or cached.
-- Old STELLAR POS app-shell cache versions are removed during activation.
+- Old STELLAR POS app-shell cache versions are removed during activation. A new worker waits for existing controlled tabs to close before taking over, avoiding a mixed-version app session.
 
 ## Important limitations
 
