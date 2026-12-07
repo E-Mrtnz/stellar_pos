@@ -6,6 +6,7 @@ import 'package:stellar_pos/core/models/debt.dart';
 import 'package:stellar_pos/core/models/sale.dart';
 import 'package:stellar_pos/core/providers/debt_provider.dart';
 import 'package:stellar_pos/core/providers/printer_provider.dart';
+import 'package:stellar_pos/core/providers/product_provider.dart';
 import 'package:stellar_pos/core/providers/sales_provider.dart';
 import 'package:stellar_pos/presentation/dashboard/widgets/sale_detail_dialog.dart';
 import 'package:stellar_pos/presentation/debts/debt_payment_actions.dart';
@@ -311,8 +312,8 @@ class _SalesLayoutState extends State<SalesLayout> {
   @override
   Widget build(
     BuildContext context,
-  ) => Consumer2<SalesProvider, DebtProvider>(
-    builder: (context, salesProvider, debtProvider, _) {
+  ) => Consumer3<SalesProvider, DebtProvider, ProductProvider>(
+    builder: (context, salesProvider, debtProvider, productProvider, _) {
       final sales = _filterSales(salesProvider.sales);
       final payments = _filterPayments(debtProvider.movements);
       final history = <_SalesHistoryEntry>[
@@ -424,6 +425,7 @@ class _SalesLayoutState extends State<SalesLayout> {
                       : SalesProductBreakdownPanel(
                           sales: breakdownSales,
                           collectedBySale: breakdownCollectedBySale,
+                          products: productProvider.products,
                         );
                   if (keyboardVisible) {
                     return content;
