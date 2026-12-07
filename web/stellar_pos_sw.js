@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   './',
   './index.html',
   './flutter_bootstrap.js',
+  './flutter.js',
   './manifest.json',
   './favicon.png',
   './icons/Icon-192.png',
@@ -23,6 +24,7 @@ function isApplicationResource(url) {
   }
   return path.endsWith('/index.html') ||
     path.endsWith('/flutter_bootstrap.js') ||
+    path.endsWith('/flutter.js') ||
     path.endsWith('/main.dart.js') ||
     path.endsWith('/manifest.json') ||
     path.endsWith('/favicon.png') ||
