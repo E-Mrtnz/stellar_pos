@@ -13,13 +13,12 @@ import 'package:stellar_pos/core/models/sync_metadata.dart';
 class StoreScopedHiveRepository<T extends SyncableEntity>
     implements Repository<T> {
   StoreScopedHiveRepository({
-    required String storeId,
+    required this.storeId,
     required String legacyBoxName,
     required T Function(Map<String, dynamic> map) fromMap,
     required T Function(T entity, String storeId) prepareForStore,
     LocalDataSource<T>? dataSource,
-  })  : storeId = storeId,
-        _prepareForStore = prepareForStore,
+  })  : _prepareForStore = prepareForStore,
         _validator = StoreScopedEntityValidator(storeId),
         _local = dataSource ??
             HiveDataSource<T>(
