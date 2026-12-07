@@ -155,6 +155,24 @@ void main() {
     expect((journalStorage.data['mutation-1'] as Map)['status'], 'completed');
   });
 
+  test('rejects corrupt persisted intent before applying local mutation', () async {
+    final corrupt = _entry().toMap()..['localVersion'] = -1;
+    journalStorage.data['mutation-1'] = corrupt;
+    var applyCalls = 0;
+
+    await expectLater(
+      journal.recover(
+        storeId: 'store-a',
+        applyLocal: (_) async => applyCalls++,
+      ),
+      throwsFormatException,
+    );
+
+    expect(applyCalls, 0);
+    expect(await outbox.pendingForStore('store-a'), isEmpty);
+    expect(journalStorage.data['mutation-1'], same(corrupt));
+  });
+
   test('rejects reusing a mutation ID for different content', () async {
     await journal.commit(entry: _entry(), applyLocal: (_) async {});
     await expectLater(
