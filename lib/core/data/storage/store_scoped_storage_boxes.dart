@@ -48,6 +48,6 @@ class StoreScopedStorageBoxes {
         'La caja no está habilitada para aislamiento por tienda.',
       );
     }
-    return '$_prefix$storeId__${legacyBoxName}';
+    return '$_prefix${storeId}__$legacyBoxName';
   }
 }
