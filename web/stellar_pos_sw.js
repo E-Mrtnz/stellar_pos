@@ -58,7 +58,6 @@ self.addEventListener('install', (event) => {
     await cache.addAll(CORE_ASSETS.map((asset) =>
       new Request(new URL(asset, self.registration.scope), { cache: 'reload' })
     ));
-    await self.skipWaiting();
   })());
 });
 
@@ -68,7 +67,6 @@ self.addEventListener('activate', (event) => {
     await Promise.all(names
       .filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME)
       .map((name) => caches.delete(name)));
-    await self.clients.claim();
   })());
 });
 
