@@ -127,3 +127,26 @@ jobs:
           test -s build/web/stellar_pos_sw.js
           test -s build/web/icons/Icon-192.png
           test -s build/web/icons/Icon-512.png
+
+  web-indexeddb-persistence:
+    name: Flutter Web IndexedDB persistence
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.0'
+          channel: stable
+          cache: true
+
+      - name: Set up Chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Resolve Flutter dependencies
+        run: flutter pub get
+
+      - name: Verify Hive CE IndexedDB persistence in Chrome
+        run: flutter test --platform chrome tool/web_tests/hive_indexeddb_persistence_test.dart
