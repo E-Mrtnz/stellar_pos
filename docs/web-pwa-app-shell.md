@@ -46,7 +46,7 @@ For the selected host:
 
 `test/web_pwa_app_shell_test.dart` verifies the install manifest, secure-context registration, and the key cache/isolation rules in the Service Worker source. CI must also build the Flutter Web release artifact.
 
-These automated checks do not replace browser-level validation of installation, offline reload, worker updates, IndexedDB persistence, or Safari/iPadOS behavior. CI also runs `tool/web_tests/hive_indexeddb_persistence_test.dart` in Chrome to verify that Hive CE records survive closing and reopening the Hive database within the same browser context. This is a browser-backed IndexedDB check, but it is not a substitute for a full page reload, browser restart, installed-PWA, storage-eviction, or Safari/iPadOS test.
+These automated checks do not replace browser-level validation of installation, offline reload, worker updates, IndexedDB persistence, or Safari/iPadOS behavior. CI also runs `test/web/hive_indexeddb_persistence_test.dart` in Chrome to verify that Hive CE records survive closing and reopening the Hive database within the same browser context. This is a browser-backed IndexedDB check, but it is not a substitute for a full page reload, browser restart, installed-PWA, storage-eviction, or Safari/iPadOS test.
 
 
 ## Persistencia y copias de seguridad Web
