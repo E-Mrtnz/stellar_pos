@@ -42,6 +42,7 @@ void main() {
       expect(worker, contains('self.addEventListener(\'activate\''));
       expect(worker, contains('self.addEventListener(\'fetch\''));
       expect(worker, contains('request.mode === \'navigate\''));
+      expect(worker, contains("path.endsWith('/')"));
       expect(worker, contains('cache: \'no-store\''));
       expect(worker, contains('flutter.js'));
       expect(worker, contains('identitytoolkit'));
