@@ -78,13 +78,12 @@ void main() {
         localRepository: () => local,
         legacyBoxName: 'products',
         fromMap: (_) => throw UnimplementedError(),
-        prepareForStore: (entity, _) => entity,
       );
 
       expect(identical(result, local), isTrue);
     });
 
-    test('cloud mode stamps ownership and persists through scoped source', () async {
+    test('cloud mode persists explicitly owned records through scoped source', () async {
       final source = _Source();
       final factory = StoreRepositoryFactory(await _cloudScope());
 
@@ -92,14 +91,10 @@ void main() {
         localRepository: _Repository.new,
         legacyBoxName: 'products',
         fromMap: (_) => throw UnimplementedError(),
-        prepareForStore: (entity, storeId) => _Entity(
-          entity.id,
-          entity.metadata.withStoreId(storeId),
-        ),
         cloudDataSource: source,
       );
 
-      await repository.save(_Entity('product-1', _metadata(null)));
+      await repository.save(_Entity('product-1', _metadata('store-a')));
 
       expect(source.values['product-1']?.metadata.storeId, 'store-a');
       expect((await repository.getAll()).single.id, 'product-1');
@@ -113,8 +108,6 @@ void main() {
         localRepository: _Repository.new,
         legacyBoxName: 'products',
         fromMap: (_) => throw UnimplementedError(),
-        prepareForStore: (entity, storeId) =>
-            _Entity(entity.id, entity.metadata.withStoreId(storeId)),
         cloudDataSource: source,
       );
 
