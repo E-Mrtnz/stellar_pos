@@ -7,8 +7,9 @@ import 'package:stellar_pos/core/models/sync_metadata.dart';
 /// Builds repositories for one already-resolved application data scope.
 ///
 /// Local mode delegates to the existing repository implementation unchanged.
-/// Cloud mode always uses the store-specific Hive namespace and validates
-/// entity ownership. This factory does not migrate or claim legacy records.
+/// Cloud mode uses the store-specific Hive namespace and rejects entities
+/// without matching ownership metadata. New cloud entities must be created
+/// with SyncMetadata.initial(storeId: scope.requiredStoreId).
 class StoreRepositoryFactory {
   const StoreRepositoryFactory(this.scope);
 
@@ -18,7 +19,6 @@ class StoreRepositoryFactory {
     required Repository<T> Function() localRepository,
     required String legacyBoxName,
     required T Function(Map<String, dynamic> map) fromMap,
-    required T Function(T entity, String storeId) prepareForStore,
     LocalDataSource<T>? cloudDataSource,
   }) {
     if (scope.isLocal) return localRepository();
@@ -27,7 +27,6 @@ class StoreRepositoryFactory {
       storeId: scope.requiredStoreId,
       legacyBoxName: legacyBoxName,
       fromMap: fromMap,
-      prepareForStore: prepareForStore,
       dataSource: cloudDataSource,
     );
   }
