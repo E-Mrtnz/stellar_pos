@@ -7,19 +7,17 @@ import 'package:stellar_pos/core/models/sync_metadata.dart';
 
 /// Hive repository whose namespace and every entity are bound to one store.
 ///
-/// [prepareForStore] must return a copy carrying this repository's storeId.
-/// It is deliberately explicit because entity models expose different copy
-/// APIs, and silently claiming legacy records would risk cross-store leakage.
+/// Ownership must already be present on a new entity before save. This
+/// repository never stamps an unowned record, because doing so could silently
+/// claim legacy data when a caller passes an object from local mode.
 class StoreScopedHiveRepository<T extends SyncableEntity>
     implements Repository<T> {
   StoreScopedHiveRepository({
     required this.storeId,
     required String legacyBoxName,
     required T Function(Map<String, dynamic> map) fromMap,
-    required T Function(T entity, String storeId) prepareForStore,
     LocalDataSource<T>? dataSource,
-  })  : _prepareForStore = prepareForStore,
-        _validator = StoreScopedEntityValidator(storeId),
+  })  : _validator = StoreScopedEntityValidator(storeId),
         _local = dataSource ??
             HiveDataSource<T>(
               boxName: StoreScopedStorageBoxes.forStore(
@@ -30,7 +28,6 @@ class StoreScopedHiveRepository<T extends SyncableEntity>
             );
 
   final String storeId;
-  final T Function(T entity, String storeId) _prepareForStore;
   final StoreScopedEntityValidator _validator;
   final LocalDataSource<T> _local;
 
@@ -50,9 +47,8 @@ class StoreScopedHiveRepository<T extends SyncableEntity>
 
   @override
   Future<void> save(T entity) async {
-    final prepared = _prepareForStore(entity, storeId);
-    _validator.validate(prepared);
-    await _local.save(prepared);
+    _validator.validate(entity);
+    await _local.save(entity);
   }
 
   @override
