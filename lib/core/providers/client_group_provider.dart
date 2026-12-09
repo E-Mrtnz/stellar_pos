@@ -3,18 +3,31 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:stellar_pos/core/data/repositories/client_group_repository.dart';
+import 'package:stellar_pos/core/data/repositories/store_repository_factory.dart';
+import 'package:stellar_pos/core/data/storage/storage_boxes.dart';
+import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
+import 'package:stellar_pos/core/data/storage/store_scoped_sync_metadata.dart';
 import 'package:stellar_pos/core/domain/repositories/repository.dart';
 import 'package:stellar_pos/core/models/client_group.dart';
 import 'package:stellar_pos/core/utils/id_generator.dart';
 
 class ClientGroupProvider extends ChangeNotifier {
   final Repository<ClientGroup> _repository;
+  final StoreDataScope _scope;
   final List<ClientGroup> _groups = [];
   Future<void>? _loadFuture;
   bool _loaded = false;
 
-  ClientGroupProvider({Repository<ClientGroup>? repository})
-      : _repository = repository ?? ClientGroupRepository();
+  ClientGroupProvider({
+    Repository<ClientGroup>? repository,
+    StoreDataScope scope = StoreDataScope.local,
+  }) : _scope = scope,
+       _repository = repository ??
+           StoreRepositoryFactory(scope).create<ClientGroup>(
+             localRepository: ClientGroupRepository.new,
+             legacyBoxName: StorageBoxes.clientGroups,
+             fromMap: ClientGroup.fromMap,
+           );
 
   List<ClientGroup> get groups => List.unmodifiable(_groups);
 
@@ -44,6 +57,7 @@ class ClientGroupProvider extends ChangeNotifier {
       id: IdGenerator.newId(),
       name: normalizedName,
       clientIds: _withoutExistingMemberships(normalizedIds),
+      metadata: StoreScopedSyncMetadata.initialFor(_scope),
     );
     if (group.clientIds.isEmpty) return false;
     _groups.add(group);
@@ -55,7 +69,9 @@ class ClientGroupProvider extends ChangeNotifier {
   bool updateGroup(String groupId, String name, List<String> clientIds) {
     final normalizedName = name.trim();
     final index = _groups.indexWhere((group) => group.id == groupId);
-    if (index < 0 || normalizedName.isEmpty || _hasName(normalizedName, excludingId: groupId)) {
+    if (index < 0 ||
+        normalizedName.isEmpty ||
+        _hasName(normalizedName, excludingId: groupId)) {
       return false;
     }
 
@@ -63,8 +79,14 @@ class ClientGroupProvider extends ChangeNotifier {
     final group = ClientGroup(
       id: groupId,
       name: normalizedName,
-      clientIds: _withoutExistingMemberships(normalizedIds, excludingId: groupId),
-      metadata: _groups[index].metadata.touch(),
+      clientIds: _withoutExistingMemberships(
+        normalizedIds,
+        excludingId: groupId,
+      ),
+      metadata: StoreScopedSyncMetadata.preserveFor(
+        _scope,
+        _groups[index].metadata.touch(),
+      ),
     );
     _groups[index] = group;
     _persist(group);
@@ -81,11 +103,17 @@ class ClientGroupProvider extends ChangeNotifier {
     return true;
   }
 
-  List<String> availableClientIds(Iterable<String> clientIds, {String? excludingGroupId}) {
+  List<String> availableClientIds(
+    Iterable<String> clientIds, {
+    String? excludingGroupId,
+  }) {
     final result = <String>[];
     for (final clientId in clientIds) {
       if (clientId.trim().isEmpty) continue;
-      if (_withoutExistingMemberships([clientId], excludingId: excludingGroupId).contains(clientId)) {
+      if (_withoutExistingMemberships(
+        [clientId],
+        excludingId: excludingGroupId,
+      ).contains(clientId)) {
         result.add(clientId);
       }
     }
@@ -99,7 +127,9 @@ class ClientGroupProvider extends ChangeNotifier {
 
   Future<void> _loadFromRepository() async {
     final stored = await _repository.getAll();
-    final byId = <String, ClientGroup>{for (final group in _groups) group.id: group};
+    final byId = <String, ClientGroup>{
+      for (final group in _groups) group.id: group,
+    };
     for (final group in stored) {
       byId.putIfAbsent(group.id, () => group);
     }
@@ -112,8 +142,11 @@ class ClientGroupProvider extends ChangeNotifier {
 
   bool _hasName(String name, {String? excludingId}) {
     final normalized = name.toLowerCase();
-    return _groups.any((group) =>
-        group.id != excludingId && group.name.trim().toLowerCase() == normalized);
+    return _groups.any(
+      (group) =>
+          group.id != excludingId &&
+          group.name.trim().toLowerCase() == normalized,
+    );
   }
 
   List<String> _normalizeClientIds(Iterable<String> ids) => ids
