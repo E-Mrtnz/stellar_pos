@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import 'package:stellar_pos/core/app/app_dependencies.dart';
 import 'package:stellar_pos/core/data/repositories/provider_catalog_repository.dart';
+import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
+import 'package:stellar_pos/core/data/storage/store_scoped_sync_metadata.dart';
 import 'package:stellar_pos/core/domain/catalog/catalog_registrar.dart';
 import 'package:stellar_pos/core/domain/catalog/distributor_catalog.dart';
 import 'package:stellar_pos/core/domain/repositories/repository.dart';
@@ -21,7 +23,8 @@ import 'package:stellar_pos/core/utils/id_generator.dart';
 /// catalog value reads the same collection.
 class CatalogProvider extends ChangeNotifier
     implements CatalogRegistrar, DistributorCatalog {
-  static final Set<String> _externalBrands = <String>{};
+  final StoreDataScope _scope;
+  final Set<String> _externalBrands = <String>{};
   static const _catalogStateId = 'catalog';
   static const _legacyCatalogStateId = 'provider_catalog';
 
@@ -45,7 +48,9 @@ class CatalogProvider extends ChangeNotifier
     Repository<Product>? productRepository,
     Repository<ProviderRoute>? routeRepository,
     Repository<ProviderCatalogState>? catalogRepository,
-  })  : _service = service ?? AppDependencies.catalogValue,
+    StoreDataScope scope = StoreDataScope.local,
+  })  : _scope = scope,
+        _service = service ?? AppDependencies.catalogValue,
         _clientRepository = clientRepository,
         _productRepository = productRepository,
         _routeRepository = routeRepository,
@@ -119,7 +124,7 @@ class CatalogProvider extends ChangeNotifier
     notifyListeners();
   }
 
-  static void registerBrand(String brand) {
+  void registerBrand(String brand) {
     final value = brand.trim();
     if (value.isNotEmpty) {
       _externalBrands.add(value);
@@ -475,6 +480,7 @@ class CatalogProvider extends ChangeNotifier
       distributors: _distributors,
       tags: _tags,
       brands: _brands,
+      metadata: StoreScopedSyncMetadata.initialFor(_scope),
     );
     unawaited(repository.save(state).catchError((_) {}));
   }
