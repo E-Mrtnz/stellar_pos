@@ -17,6 +17,7 @@ class StoreScopedHiveRepository<T extends SyncableEntity>
     required String legacyBoxName,
     required T Function(Map<String, dynamic> map) fromMap,
     LocalDataSource<T>? dataSource,
+    Iterable<SyncableEntity> Function(T entity)? relatedEntities,
   })  : _validator = StoreScopedEntityValidator(storeId),
         _local = dataSource ??
             HiveDataSource<T>(
@@ -29,33 +30,40 @@ class StoreScopedHiveRepository<T extends SyncableEntity>
 
   final String storeId;
   final StoreScopedEntityValidator _validator;
+  final Iterable<SyncableEntity> Function(T entity)? _relatedEntities;
   final LocalDataSource<T> _local;
 
   @override
   Future<List<T>> getAll() async {
     final entities = await _local.getAll();
-    _validator.validateAll(entities);
+    for (final entity in entities) {
+      _validateGraph(entity);
+    }
     return entities;
   }
 
   @override
   Future<T?> getById(String id) async {
     final entity = await _local.getById(id);
-    if (entity != null) _validator.validate(entity);
+    if (entity != null) _validateGraph(entity);
     return entity;
   }
 
   @override
   Future<void> save(T entity) async {
-    _validator.validate(entity);
+    _validateGraph(entity);
     await _local.save(entity);
+  }
+
+  void _validateGraph(T entity) {
+    _validator.validateGraph(entity, relatedEntities: _relatedEntities);
   }
 
   @override
   Future<void> delete(String id) async {
     final existing = await _local.getById(id);
     if (existing == null) return;
-    _validator.validate(existing);
+    _validateGraph(existing);
     await _local.delete(id);
   }
 }
