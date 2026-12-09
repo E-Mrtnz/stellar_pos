@@ -1,7 +1,31 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stellar_pos/core/cloud_active_store_context.dart';
+import 'package:stellar_pos/core/cloud_active_store_selection.dart';
+import 'package:stellar_pos/core/cloud_sync_worker.dart';
 import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
 import 'package:stellar_pos/core/data/storage/store_scoped_sync_metadata.dart';
 import 'package:stellar_pos/core/models/sync_metadata.dart';
+
+class _Selection implements ActiveCloudStoreSelection {
+  @override
+  Future<String?> read(String userId) async => 'store-a';
+  @override
+  Future<void> write(String userId, String storeId) async {}
+  @override
+  Future<void> clear(String userId) async {}
+}
+
+class _Gate implements CloudSyncSessionGate {
+  @override
+  Future<bool> canSyncStore(String storeId) async => storeId == 'store-a';
+}
+
+Future<StoreDataScope> _cloudScope() => StoreDataScopeResolver(
+  ActiveCloudStoreContextResolver(
+    selection: _Selection(),
+    sessionGate: _Gate(),
+  ),
+).resolveForUser('user-a');
 
 void main() {
   group('StoreScopedSyncMetadata', () {
@@ -15,10 +39,11 @@ void main() {
       expect(metadata.deviceId, 'device-a');
     });
 
-    test('assigns the resolved cloud store to new records', () {
-      const scope = _TestCloudScope.storeA;
-      final metadata = StoreScopedSyncMetadata.initialFor(scope.scope);
+    test('assigns the resolved cloud store to new records', () async {
+      final scope = await _cloudScope();
+      final metadata = StoreScopedSyncMetadata.initialFor(scope);
 
+      expect(scope.isCloudStore, isTrue);
       expect(metadata.storeId, 'store-a');
     });
 
@@ -33,37 +58,24 @@ void main() {
       expect(result.storeId, isNull);
     });
 
-    test('binds unowned metadata to the active cloud store', () {
+    test('binds unowned metadata to the active cloud store', () async {
+      final scope = await _cloudScope();
       final original = SyncMetadata.initial();
-      final result = StoreScopedSyncMetadata.preserveFor(
-        _TestCloudScope.storeA.scope,
-        original,
-      );
+      final result = StoreScopedSyncMetadata.preserveFor(scope, original);
 
       expect(result.storeId, 'store-a');
       expect(result.createdAt, original.createdAt);
       expect(result.updatedAt, original.updatedAt);
     });
 
-    test('rejects metadata owned by another store', () {
+    test('rejects metadata owned by another store', () async {
+      final scope = await _cloudScope();
       final original = SyncMetadata.initial(storeId: 'store-b');
 
       expect(
-        () => StoreScopedSyncMetadata.preserveFor(
-          _TestCloudScope.storeA.scope,
-          original,
-        ),
+        () => StoreScopedSyncMetadata.preserveFor(scope, original),
         throwsStateError,
       );
     });
   });
-}
-
-// The production cloud-scope constructor is intentionally private. Tests
-// obtain a real cloud scope through the resolver in store_data_scope_test.dart;
-// this local test uses the public local scope only.
-enum _TestCloudScope { storeA }
-
-extension on _TestCloudScope {
-  StoreDataScope get scope => StoreDataScope.local;
 }
