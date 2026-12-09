@@ -3,7 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'package:stellar_pos/core/app/app_dependencies.dart';
+import 'package:stellar_pos/core/data/repositories/client_repository.dart';
+import 'package:stellar_pos/core/data/repositories/product_repository.dart';
 import 'package:stellar_pos/core/data/repositories/provider_catalog_repository.dart';
+import 'package:stellar_pos/core/data/repositories/provider_route_repository.dart';
 import 'package:stellar_pos/core/data/repositories/store_repository_factory.dart';
 import 'package:stellar_pos/core/data/storage/storage_boxes.dart';
 import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
@@ -55,9 +58,24 @@ class CatalogProvider extends ChangeNotifier
     StoreDataScope scope = StoreDataScope.local,
   })  : _scope = scope,
         _service = service ?? AppDependencies.catalogValue,
-        _clientRepository = clientRepository,
-        _productRepository = productRepository,
-        _routeRepository = routeRepository,
+        _clientRepository = clientRepository ??
+            StoreRepositoryFactory(scope).create<Client>(
+              localRepository: ClientRepository.new,
+              legacyBoxName: StorageBoxes.clients,
+              fromMap: Client.fromMap,
+            ),
+        _productRepository = productRepository ??
+            StoreRepositoryFactory(scope).create<Product>(
+              localRepository: ProductRepository.new,
+              legacyBoxName: StorageBoxes.products,
+              fromMap: Product.fromMap,
+            ),
+        _routeRepository = routeRepository ??
+            StoreRepositoryFactory(scope).create<ProviderRoute>(
+              localRepository: ProviderRouteRepository.new,
+              legacyBoxName: StorageBoxes.providerRoutes,
+              fromMap: ProviderRoute.fromMap,
+            ),
         _catalogRepository = catalogRepository ??
             StoreRepositoryFactory(scope).create<ProviderCatalogState>(
               localRepository: ProviderCatalogRepository.new,
@@ -350,6 +368,7 @@ class CatalogProvider extends ChangeNotifier
       id: id,
       name: name,
       phone: phone,
+      metadata: StoreScopedSyncMetadata.initialFor(_scope),
       touchMetadata: false,
     );
     _clients.add(normalized);
@@ -371,7 +390,15 @@ class CatalogProvider extends ChangeNotifier
     if (duplicate) {
       return false;
     }
-    final updated = client.copyWith(name: name, phone: client.phone.trim());
+    final updated = client.copyWith(
+      name: name,
+      phone: client.phone.trim(),
+      metadata: StoreScopedSyncMetadata.preserveFor(
+        _scope,
+        client.metadata.touch(),
+      ),
+      touchMetadata: false,
+    );
     _clients[index] = updated;
     notifyListeners();
     _persist(() => _clientRepository?.save(updated));
