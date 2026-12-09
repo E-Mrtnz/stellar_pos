@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stellar_pos/core/models/client.dart';
+import 'package:stellar_pos/core/models/sync_metadata.dart';
 import 'package:stellar_pos/core/providers/catalog_provider.dart';
 
 void main() {
