@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
+import 'package:stellar_pos/core/data/storage/store_scoped_sync_metadata.dart';
 import 'package:stellar_pos/core/domain/catalog/catalog_registrar.dart';
 import 'package:stellar_pos/core/domain/services/inventory_stock_service.dart';
 import 'package:stellar_pos/core/domain/repositories/repository.dart';
@@ -21,6 +23,7 @@ class ProductProvider extends ChangeNotifier {
   final Map<String, String> _archivedImageData = <String, String>{};
   List<Map<String, dynamic>>? _productMapsCache;
   final CatalogRegistrar? _catalogRegistrar;
+  final StoreDataScope _scope;
   final Repository<Product>? _repository;
   final Repository<ProductImageRecord>? _imageRepository;
   static const _inventoryStockService = InventoryStockService();
@@ -33,7 +36,9 @@ class ProductProvider extends ChangeNotifier {
     CatalogRegistrar? catalogRegistrar,
     Repository<Product>? repository,
     Repository<ProductImageRecord>? imageRepository,
-  }) : _catalogRegistrar = catalogRegistrar,
+    StoreDataScope scope = StoreDataScope.local,
+  }) : _scope = scope,
+       _catalogRegistrar = catalogRegistrar,
        _repository = repository,
        _imageRepository = imageRepository;
 
@@ -102,7 +107,13 @@ class ProductProvider extends ChangeNotifier {
 
   bool addProduct(Product product) {
     final id = product.id.isEmpty ? IdGenerator.newId() : product.id;
-    final normalized = product.copyWith(id: id, touchMetadata: false);
+    final normalized = product.copyWith(
+      id: id,
+      metadata: _scope.isCloudStore
+          ? product.metadata.withStoreId(_scope.requiredStoreId)
+          : product.metadata,
+      touchMetadata: false,
+    );
     if (findDuplicateProduct(normalized, excludingId: normalized.id) != null) {
       return false;
     }
@@ -127,7 +138,10 @@ class ProductProvider extends ChangeNotifier {
 
     final current = _products[index];
     final updated = product.copyWith(
-      metadata: current.metadata.touch(),
+      metadata: StoreScopedSyncMetadata.preserveFor(
+        _scope,
+        current.metadata.touch(),
+      ),
       touchMetadata: false,
     );
 
