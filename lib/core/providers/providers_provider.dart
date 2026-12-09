@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:stellar_pos/core/data/repositories/provider_route_repository.dart';
+import 'package:stellar_pos/core/data/repositories/store_repository_factory.dart';
+import 'package:stellar_pos/core/data/storage/storage_boxes.dart';
 import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
 import 'package:stellar_pos/core/data/storage/store_scoped_sync_metadata.dart';
 import 'package:stellar_pos/core/domain/repositories/repository.dart';
@@ -32,7 +35,14 @@ class ProvidersProvider extends ChangeNotifier {
   })  : _scope = scope,
         _service = service ?? const CatalogValueService(),
         _catalogProvider = catalogProvider,
-        _routeRepository = routeRepository;
+        _routeRepository = routeRepository ??
+            (scope.isCloudStore
+                ? StoreRepositoryFactory(scope).create<ProviderRoute>(
+                    localRepository: ProviderRouteRepository.new,
+                    legacyBoxName: StorageBoxes.providerRoutes,
+                    fromMap: ProviderRoute.fromMap,
+                  )
+                : null);
 
   List<String> get distributors {
     final catalog = _catalogProvider;
