@@ -15,6 +15,7 @@ import 'package:stellar_pos/core/domain/services/catalog_value_service.dart';
 import 'package:stellar_pos/core/models/client.dart';
 import 'package:stellar_pos/core/models/product.dart';
 import 'package:stellar_pos/core/models/provider_catalog_state.dart';
+import 'package:stellar_pos/core/models/sync_metadata.dart';
 import 'package:stellar_pos/core/models/provider_person.dart';
 import 'package:stellar_pos/core/utils/id_generator.dart';
 
@@ -43,6 +44,7 @@ class CatalogProvider extends ChangeNotifier
   Future<void>? _loadCatalogFuture;
   bool _clientsLoaded = false;
   bool _catalogLoaded = false;
+  SyncMetadata? _catalogMetadata;
 
   CatalogProvider({
     CatalogValueService? service,
@@ -445,6 +447,7 @@ class CatalogProvider extends ChangeNotifier
 
     mergeState(current);
     mergeState(legacy);
+    _catalogMetadata = current?.metadata ?? legacy?.metadata;
 
     for (final route in routes) {
       addUnique(mergedDistributors, route.distributorName);
@@ -487,8 +490,14 @@ class CatalogProvider extends ChangeNotifier
       distributors: _distributors,
       tags: _tags,
       brands: _brands,
-      metadata: StoreScopedSyncMetadata.initialFor(_scope),
+      metadata: _catalogMetadata == null
+          ? StoreScopedSyncMetadata.initialFor(_scope)
+          : StoreScopedSyncMetadata.preserveFor(
+              _scope,
+              _catalogMetadata!.touch(),
+            ),
     );
+    _catalogMetadata = state.metadata;
     unawaited(repository.save(state).catchError((_) {}));
   }
 
