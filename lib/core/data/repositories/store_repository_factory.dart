@@ -20,6 +20,7 @@ class StoreRepositoryFactory {
     required String legacyBoxName,
     required T Function(Map<String, dynamic> map) fromMap,
     LocalDataSource<T>? cloudDataSource,
+    Iterable<SyncableEntity> Function(T entity)? relatedEntities,
   }) {
     if (scope.isLocal) return localRepository();
 
@@ -28,6 +29,7 @@ class StoreRepositoryFactory {
       legacyBoxName: legacyBoxName,
       fromMap: fromMap,
       dataSource: cloudDataSource,
+      relatedEntities: relatedEntities,
     );
   }
 }
