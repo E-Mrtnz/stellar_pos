@@ -152,10 +152,7 @@ class CatalogProvider extends ChangeNotifier
   }
 
   void registerBrand(String brand) {
-    final value = brand.trim();
-    if (value.isNotEmpty) {
-      _externalBrands.add(value);
-    }
+    registerBrandValue(brand);
   }
 
   bool addTag(String tag) {
