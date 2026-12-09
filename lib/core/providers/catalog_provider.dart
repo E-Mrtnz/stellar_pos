@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import 'package:stellar_pos/core/app/app_dependencies.dart';
 import 'package:stellar_pos/core/data/repositories/provider_catalog_repository.dart';
+import 'package:stellar_pos/core/data/repositories/store_repository_factory.dart';
+import 'package:stellar_pos/core/data/storage/storage_boxes.dart';
 import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
 import 'package:stellar_pos/core/data/storage/store_scoped_sync_metadata.dart';
 import 'package:stellar_pos/core/domain/catalog/catalog_registrar.dart';
@@ -54,7 +56,12 @@ class CatalogProvider extends ChangeNotifier
         _clientRepository = clientRepository,
         _productRepository = productRepository,
         _routeRepository = routeRepository,
-        _catalogRepository = catalogRepository ?? ProviderCatalogRepository();
+        _catalogRepository = catalogRepository ??
+            StoreRepositoryFactory(scope).create<ProviderCatalogState>(
+              localRepository: ProviderCatalogRepository.new,
+              legacyBoxName: StorageBoxes.providerCatalog,
+              fromMap: ProviderCatalogState.fromMap,
+            );
 
   List<String> get tags => _service.uniqueSorted(_tags);
   List<String> get brands =>
