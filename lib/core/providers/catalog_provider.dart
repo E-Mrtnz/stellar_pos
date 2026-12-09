@@ -390,12 +390,13 @@ class CatalogProvider extends ChangeNotifier
     if (duplicate) {
       return false;
     }
-    final updated = client.copyWith(
+    final current = _clients[index];
+    final updated = current.copyWith(
       name: name,
       phone: client.phone.trim(),
       metadata: StoreScopedSyncMetadata.preserveFor(
         _scope,
-        client.metadata.touch(),
+        current.metadata.touch(),
       ),
       touchMetadata: false,
     );
