@@ -32,9 +32,9 @@ class StoreScopedEntityValidator {
     }
   }
 
-  void validateGraph(
-    SyncableEntity root, {
-    Iterable<SyncableEntity> Function(SyncableEntity entity)? relatedEntities,
+  void validateGraph<T extends SyncableEntity>(
+    T root, {
+    Iterable<SyncableEntity> Function(T entity)? relatedEntities,
   }) {
     validate(root);
     if (relatedEntities == null) return;
