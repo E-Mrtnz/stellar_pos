@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:stellar_pos/core/data/storage/store_data_scope.dart';
+import 'package:stellar_pos/core/data/storage/store_scoped_sync_metadata.dart';
 import 'package:stellar_pos/core/domain/repositories/repository.dart';
 import 'package:stellar_pos/core/domain/services/catalog_value_service.dart';
 import 'package:stellar_pos/core/models/provider_person.dart';
@@ -17,6 +19,7 @@ class ProvidersProvider extends ChangeNotifier {
   final List<ProviderRoute> _routes = [];
   final List<String> _fallbackDistributors = [];
   final Repository<ProviderRoute>? _routeRepository;
+  final StoreDataScope _scope;
   CatalogProvider? _catalogProvider;
   bool _loaded = false;
   Future<void>? _loadFuture;
@@ -25,7 +28,9 @@ class ProvidersProvider extends ChangeNotifier {
     CatalogValueService? service,
     CatalogProvider? catalogProvider,
     Repository<ProviderRoute>? routeRepository,
-  })  : _service = service ?? const CatalogValueService(),
+    StoreDataScope scope = StoreDataScope.local,
+  })  : _scope = scope,
+        _service = service ?? const CatalogValueService(),
         _catalogProvider = catalogProvider,
         _routeRepository = routeRepository;
 
@@ -186,6 +191,7 @@ class ProvidersProvider extends ChangeNotifier {
         distributorName: normalizedName,
         weekdays: normalizedDays,
         colorValue: colorValue,
+        metadata: StoreScopedSyncMetadata.initialFor(_scope),
       );
       _routes.add(route);
     }
@@ -227,6 +233,11 @@ class ProvidersProvider extends ChangeNotifier {
       distributorName: normalizedName,
       weekdays: normalizedDays,
       colorValue: colorValue,
+      metadata: StoreScopedSyncMetadata.preserveFor(
+        _scope,
+        _routes[index].metadata.touch(),
+      ),
+      touchMetadata: false,
     );
     _routes[index] = updated;
     notifyListeners();
