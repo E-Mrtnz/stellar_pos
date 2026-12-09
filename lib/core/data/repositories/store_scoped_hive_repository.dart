@@ -19,6 +19,7 @@ class StoreScopedHiveRepository<T extends SyncableEntity>
     LocalDataSource<T>? dataSource,
     Iterable<SyncableEntity> Function(T entity)? relatedEntities,
   })  : _validator = StoreScopedEntityValidator(storeId),
+        _relatedEntities = relatedEntities,
         _local = dataSource ??
             HiveDataSource<T>(
               boxName: StoreScopedStorageBoxes.forStore(
