@@ -32,6 +32,15 @@ class StoreScopedEntityValidator {
     }
   }
 
+  void validateGraph(
+    SyncableEntity root, {
+    Iterable<SyncableEntity> Function(SyncableEntity entity)? relatedEntities,
+  }) {
+    validate(root);
+    if (relatedEntities == null) return;
+    validateAll(relatedEntities(root));
+  }
+
   void validateAll(Iterable<SyncableEntity> entities) {
     for (final entity in entities) {
       validate(entity);
