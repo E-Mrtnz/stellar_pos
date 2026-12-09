@@ -4,11 +4,12 @@ import 'package:stellar_pos/core/data/repositories/store_scoped_hive_repository.
 import 'package:stellar_pos/core/models/sync_metadata.dart';
 
 class _Entity implements SyncableEntity {
-  _Entity(this.id, this.metadata);
+  _Entity(this.id, this.metadata, {this.children = const []});
   @override
   final String id;
   @override
   final SyncMetadata metadata;
+  final List<_Entity> children;
   @override
   Map<String, dynamic> toMap() => {'id': id, 'metadata': metadata.toMap()};
 }
@@ -43,6 +44,7 @@ void main() {
         legacyBoxName: 'products',
         fromMap: (_) => throw UnimplementedError(),
         dataSource: source,
+        relatedEntities: (entity) => entity.children,
       );
     });
 
@@ -57,6 +59,28 @@ void main() {
         repository.save(_Entity('legacy', _metadata(null))),
         throwsStateError,
       );
+      expect(source.values, isEmpty);
+    });
+
+    test('rejects an aggregate containing an unowned child', () async {
+      final aggregate = _Entity(
+        'sale-1',
+        _metadata('store-a'),
+        children: [_Entity('sale-item-1', _metadata(null))],
+      );
+
+      await expectLater(repository.save(aggregate), throwsStateError);
+      expect(source.values, isEmpty);
+    });
+
+    test('rejects an aggregate containing a child from another store', () async {
+      final aggregate = _Entity(
+        'sale-2',
+        _metadata('store-a'),
+        children: [_Entity('sale-item-2', _metadata('store-b'))],
+      );
+
+      await expectLater(repository.save(aggregate), throwsStateError);
       expect(source.values, isEmpty);
     });
 
