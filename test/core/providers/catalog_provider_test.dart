@@ -8,9 +8,12 @@ void main() {
   test('external brand registrations are isolated per catalog instance', () {
     final first = CatalogProvider();
     final second = CatalogProvider();
+    var notifications = 0;
+    first.addListener(() => notifications++);
 
     first.registerBrand('Marca exclusiva');
 
+    expect(notifications, 1);
     expect(first.brands, contains('Marca exclusiva'));
     expect(second.brands, isNot(contains('Marca exclusiva')));
   });
